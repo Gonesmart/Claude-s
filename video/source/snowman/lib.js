@@ -19,52 +19,83 @@ snowTex.wrapS=snowTex.wrapT=THREE.RepeatWrapping;
 export const snowMat=MS({map:snowTex,roughness:.85,color:0xffffff});
 
 // ---------------- faces ----------------
-export function faceTex(kind,skin){return cv(256,256,(g)=>{
-  g.fillStyle=hex(skin);g.fillRect(0,0,256,256);
-  if(kind==='snowblank'||kind==='blank')return;
-  const blush=(x,y)=>{const gr=g.createRadialGradient(x,y,2,x,y,22);gr.addColorStop(0,'rgba(255,120,120,.35)');gr.addColorStop(1,'rgba(255,120,120,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,22,0,7);g.fill();};
-  const dotEye=(x,y,rx=11,ry=15)=>{g.fillStyle='#1b1b1f';g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x-3,y-5,4,0,7);g.fill();};
-  const roundEye=(x,y)=>{g.fillStyle='#fff';g.strokeStyle='#1b1b1f';g.lineWidth=5;g.beginPath();g.arc(x,y,17,0,7);g.fill();g.stroke();g.fillStyle='#1b1b1f';g.beginPath();g.arc(x,y+1,6.5,0,7);g.fill();};
-  g.lineCap='round';g.lineJoin='round';
-  if(kind==='happy'){
-    g.strokeStyle='#1b1b1f';g.lineWidth=8;g.beginPath();g.arc(92,122,15,Math.PI*1.1,Math.PI*1.9);g.stroke();g.beginPath();g.arc(164,122,15,Math.PI*1.1,Math.PI*1.9);g.stroke();
-    g.fillStyle='#2a1015';g.beginPath();g.moveTo(104,158);g.quadraticCurveTo(128,200,152,158);g.closePath();g.fill();
-    g.fillStyle='#ff7a8a';g.beginPath();g.ellipse(128,178,12,7,0,0,7);g.fill();blush(70,150);blush(186,150);
-  }else if(kind==='smile'){
-    dotEye(96,122);dotEye(160,122);g.strokeStyle='#1b1b1f';g.lineWidth=7;g.beginPath();g.arc(128,150,22,0.2*Math.PI,0.8*Math.PI);g.stroke();blush(72,150);blush(184,150);
-  }else if(kind==='sleep'){
-    g.strokeStyle='#1b1b1f';g.lineWidth=7;g.beginPath();g.arc(96,116,14,0.15*Math.PI,0.85*Math.PI);g.stroke();g.beginPath();g.arc(160,116,14,0.15*Math.PI,0.85*Math.PI);g.stroke();
-    g.beginPath();g.arc(128,160,10,0.2*Math.PI,0.8*Math.PI);g.stroke();blush(72,150);blush(184,150);
-  }else if(kind==='scared'){
-    roundEye(96,120);roundEye(160,120);g.strokeStyle='#1b1b1f';g.lineWidth=6;
-    g.beginPath();g.moveTo(80,88);g.quadraticCurveTo(96,80,110,90);g.stroke();g.beginPath();g.moveTo(146,90);g.quadraticCurveTo(160,80,176,88);g.stroke();
-    g.fillStyle='#3a0f16';g.beginPath();g.ellipse(128,172,11,15,0,0,7);g.fill();
-  }else if(kind==='worried'){
-    dotEye(96,124,10,14);dotEye(160,124,10,14);g.strokeStyle='#1b1b1f';g.lineWidth=6;
-    g.beginPath();g.moveTo(78,96);g.lineTo(110,88);g.stroke();g.beginPath();g.moveTo(146,88);g.lineTo(178,96);g.stroke();
-    g.beginPath();g.arc(128,182,16,1.15*Math.PI,1.85*Math.PI);g.stroke();
-  }else if(kind==='serious'||kind==='angry'){
-    dotEye(96,126,10,13);dotEye(160,126,10,13);g.strokeStyle='#1b1b1f';g.lineWidth=8;
-    g.beginPath();g.moveTo(76,98);g.lineTo(112,108);g.stroke();g.beginPath();g.moveTo(180,98);g.lineTo(144,108);g.stroke();
-    if(kind==='serious'){g.fillStyle='#3b2416';g.beginPath();g.moveTo(98,160);g.quadraticCurveTo(128,146,158,160);g.quadraticCurveTo(128,170,98,160);g.fill();}
-    g.lineWidth=6;g.beginPath();g.moveTo(112,178);g.lineTo(144,178);g.stroke();
-  }else if(kind==='shout'){
-    dotEye(96,118,10,13);dotEye(160,118,10,13);g.strokeStyle='#1b1b1f';g.lineWidth=7;
-    g.beginPath();g.moveTo(76,92);g.lineTo(112,100);g.stroke();g.beginPath();g.moveTo(180,92);g.lineTo(144,100);g.stroke();
-    g.fillStyle='#3a0f16';g.beginPath();g.ellipse(128,170,20,22,0,0,7);g.fill();
-  }else if(kind==='creepy'){
-    dotEye(98,118,9,12);dotEye(158,118,9,12);
-    g.fillStyle='#1b1b1f';g.beginPath();g.moveTo(66,150);g.quadraticCurveTo(128,214,190,150);g.quadraticCurveTo(128,184,66,150);g.fill();
-    g.fillStyle='#fff';for(let i=0;i<7;i++){const x=84+i*14.5;g.fillRect(x,158+(i==0||i==6?-4:0),11,10);}
-  }else if(kind==='snoweyes'||kind==='snowtalk'){
-    for(const x of [96,160]){const gr=g.createRadialGradient(x,120,2,x,120,26);gr.addColorStop(0,'#e9fbff');gr.addColorStop(.35,'#5fd6ff');gr.addColorStop(1,'rgba(95,214,255,0)');g.fillStyle=gr;g.beginPath();g.arc(x,120,26,0,7);g.fill();g.fillStyle='#103a55';g.beginPath();g.arc(x,121,6,0,7);g.fill();}
-    if(kind==='snowtalk'){g.fillStyle='#6f8fb0';g.beginPath();g.ellipse(128,176,12,9,0,0,7);g.fill();}
-  }else if(kind==='lilycreep'){
-    dotEye(96,122,10,13);dotEye(160,122,10,13);g.strokeStyle='#1b1b1f';g.lineWidth=6;
-    g.beginPath();g.moveTo(80,150);g.quadraticCurveTo(128,196,176,150);g.stroke();blush(72,148);blush(184,148);
+// Faces are built from parts (eyes, brows, mouth, extras) so every expression can blink and talk.
+export const EXPR={
+  happy:{eyes:'happy',brows:'raised',mouth:'grin',blush:1},
+  smile:{eyes:'open',brows:'neutral',mouth:'smile',blush:1},
+  excited:{eyes:'sparkle',brows:'raised',mouth:'grin',blush:1},
+  scared:{eyes:'wide',brows:'worried',mouth:'scream',sweat:1},
+  shocked:{eyes:'wide',brows:'raised',mouth:'o'},
+  worried:{eyes:'open',brows:'worried',mouth:'wavy',sweat:1},
+  sad:{eyes:'open',brows:'worried',mouth:'frown'},
+  serious:{eyes:'open',brows:'angry',mouth:'flat',mustache:1},
+  angry:{eyes:'angry',brows:'angry',mouth:'growl',mustache:1},
+  shout:{eyes:'open',brows:'raised',mouth:'shout'},
+  sleep:{eyes:'closed',brows:'neutral',mouth:'smallsmile',blush:1,zz:1},
+  creepy:{eyes:'open',brows:'neutral',mouth:'creepy'},
+  lilycreep:{eyes:'open',brows:'neutral',mouth:'widesmile',blush:1},
+  lilycrack:{eyes:'open',brows:'neutral',mouth:'widesmile',snowpatch:1},
+  lilycrackeyes:{eyes:'glow',brows:'none',mouth:'widesmile',snowpatch:1},
+  snowblank:{eyes:'none',brows:'none',mouth:'none'},
+  snoweyes:{eyes:'glow',brows:'none',mouth:'none'},
+  snowtalk:{eyes:'glow',brows:'none',mouth:'talkA'},
+};
+export function faceTex(kind,skin,{blink=false,talk=0}={}){
+  const E={...(EXPR[kind]||EXPR.smile)};
+  if(blink&&!['happy','closed','none','glow'].includes(E.eyes))E.eyes='blinkline';
+  if(talk)E.mouth=talk===1?'talkA':'talkB';
+  return cv(512,512,(g)=>{
+  g.fillStyle=hex(skin);g.fillRect(0,0,512,512);
+  g.lineCap='round';g.lineJoin='round';const ink='#151518';
+  const LX=190,RX=322,EY=236;
+  const blush=(x,y)=>{const gr=g.createRadialGradient(x,y,4,x,y,46);gr.addColorStop(0,'rgba(255,105,120,.45)');gr.addColorStop(1,'rgba(255,105,120,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,46,0,7);g.fill();};
+  if(E.blush){blush(132,312);blush(380,312);}
+  const shine=(x,y,r)=>{g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.fill();};
+  const eye=(x,s)=>{switch(E.eyes){
+    case 'open':g.fillStyle=ink;g.beginPath();g.ellipse(x,EY,22,31,0,0,7);g.fill();shine(x-7,EY-11,8);shine(x+8,EY+10,3.5);break;
+    case 'sparkle':g.fillStyle=ink;g.beginPath();g.ellipse(x,EY,24,33,0,0,7);g.fill();shine(x-7,EY-12,9);shine(x+9,EY+9,5);shine(x+2,EY-2,3);break;
+    case 'wide':g.fillStyle='#fff';g.strokeStyle=ink;g.lineWidth=9;g.beginPath();g.ellipse(x,EY,34,40,0,0,7);g.fill();g.stroke();g.fillStyle=ink;g.beginPath();g.arc(x+s*3,EY+4,11,0,7);g.fill();shine(x+s*3-4,EY,3);break;
+    case 'happy':g.strokeStyle=ink;g.lineWidth=15;g.beginPath();g.arc(x,EY+12,28,Math.PI*1.12,Math.PI*1.88);g.stroke();break;
+    case 'closed':g.strokeStyle=ink;g.lineWidth=12;g.beginPath();g.arc(x,EY-6,26,Math.PI*0.15,Math.PI*0.85);g.stroke();break;
+    case 'blinkline':g.strokeStyle=ink;g.lineWidth=12;g.beginPath();g.moveTo(x-24,EY+2);g.lineTo(x+24,EY+2);g.stroke();break;
+    case 'angry':g.fillStyle=ink;g.beginPath();g.ellipse(x,EY+6,22,26,0,0,7);g.fill();g.fillStyle=hex(skin);g.beginPath();g.moveTo(x-40,EY-40);g.lineTo(x+40,EY-40);g.lineTo(x+40*(-s),EY-4+(s>0?0:0));g.closePath();
+      g.beginPath();if(s<0){g.moveTo(x-40,EY-36);g.lineTo(x+40,EY-36);g.lineTo(x+40,EY+6);}else{g.moveTo(x-40,EY-36);g.lineTo(x+40,EY-36);g.lineTo(x-40,EY+6);}g.fill();shine(x-6,EY+4,6);break;
+    case 'glow':{const gr=g.createRadialGradient(x,EY,3,x,EY,52);gr.addColorStop(0,'#f2fdff');gr.addColorStop(.3,'#62d8ff');gr.addColorStop(1,'rgba(98,216,255,0)');g.fillStyle=gr;g.beginPath();g.arc(x,EY,52,0,7);g.fill();g.fillStyle='#0d3550';g.beginPath();g.arc(x,EY+2,11,0,7);g.fill();break;}
+  }};
+  eye(LX,-1);eye(RX,1);
+  const brow=(x,s)=>{g.strokeStyle=ink;g.lineWidth=13;g.beginPath();const y=EY-62;switch(E.brows){
+    case 'neutral':g.moveTo(x-30,y+4);g.quadraticCurveTo(x,y-8,x+30,y+4);break;
+    case 'raised':g.moveTo(x-30,y-4);g.quadraticCurveTo(x,y-22,x+30,y-4);break;
+    case 'worried':g.moveTo(x-32*s*-1,y+10);g.lineTo(x+32*s*-1,y-10);if(s<0){}break;
+    case 'angry':g.moveTo(x+32*s,y-12);g.lineTo(x-32*s,y+14);break;
+    default:return;}g.stroke();};
+  if(E.brows==='worried'){g.strokeStyle=ink;g.lineWidth=13;g.beginPath();g.moveTo(LX-32,EY-52);g.lineTo(LX+28,EY-72);g.stroke();g.beginPath();g.moveTo(RX+32,EY-52);g.lineTo(RX-28,EY-72);g.stroke();}
+  else{brow(LX,-1);brow(RX,1);}
+  const MY=352;const red='#5a1420',tongue='#ff7a8c';
+  const openMouth=(w,h,teeth=true)=>{g.fillStyle=red;g.beginPath();g.ellipse(256,MY,w,h,0,0,7);g.fill();if(teeth){g.save();g.beginPath();g.ellipse(256,MY,w,h,0,0,7);g.clip();g.fillStyle='#fff';g.fillRect(256-w,MY-h,2*w,Math.min(16,h*0.4));g.fillStyle=tongue;g.beginPath();g.ellipse(256,MY+h*0.75,w*0.6,h*0.45,0,0,7);g.fill();g.restore();}};
+  switch(E.mouth){
+    case 'smile':g.strokeStyle=ink;g.lineWidth=12;g.beginPath();g.arc(256,MY-34,52,0.22*Math.PI,0.78*Math.PI);g.stroke();break;
+    case 'smallsmile':g.strokeStyle=ink;g.lineWidth=10;g.beginPath();g.arc(256,MY-18,26,0.25*Math.PI,0.75*Math.PI);g.stroke();break;
+    case 'grin':g.fillStyle=red;g.beginPath();g.moveTo(186,MY-18);g.quadraticCurveTo(256,MY+80,326,MY-18);g.closePath();g.fill();g.fillStyle='#fff';g.beginPath();g.moveTo(190,MY-16);g.lineTo(322,MY-16);g.lineTo(316,MY+2);g.lineTo(196,MY+2);g.fill();
+      g.fillStyle=tongue;g.beginPath();g.ellipse(256,MY+30,34,14,0,0,7);g.fill();break;
+    case 'widesmile':g.strokeStyle=ink;g.lineWidth=12;g.beginPath();g.moveTo(170,MY-24);g.quadraticCurveTo(256,MY+56,342,MY-24);g.stroke();break;
+    case 'o':openMouth(20,26,false);break;
+    case 'scream':openMouth(36,46);break;
+    case 'shout':openMouth(44,38);break;
+    case 'talkA':openMouth(30,26);break;
+    case 'talkB':openMouth(24,14,false);break;
+    case 'frown':g.strokeStyle=ink;g.lineWidth=12;g.beginPath();g.arc(256,MY+40,42,1.2*Math.PI,1.8*Math.PI);g.stroke();break;
+    case 'flat':g.strokeStyle=ink;g.lineWidth=12;g.beginPath();g.moveTo(222,MY+8);g.lineTo(290,MY+8);g.stroke();break;
+    case 'wavy':g.strokeStyle=ink;g.lineWidth=10;g.beginPath();g.moveTo(214,MY+8);for(let i=1;i<=6;i++)g.lineTo(214+i*14,MY+8+(i%2?-8:8));g.stroke();break;
+    case 'growl':g.fillStyle=red;g.beginPath();g.moveTo(206,MY);g.lineTo(306,MY);g.lineTo(296,MY+30);g.lineTo(216,MY+30);g.closePath();g.fill();g.fillStyle='#fff';g.fillRect(208,MY,96,11);g.fillRect(216,MY+21,80,9);break;
+    case 'creepy':g.fillStyle=ink;g.beginPath();g.moveTo(140,MY-40);g.quadraticCurveTo(256,MY+90,372,MY-40);g.quadraticCurveTo(256,MY+20,140,MY-40);g.fill();g.fillStyle='#fff';for(let i=0;i<8;i++)g.fillRect(168+i*23,MY-12+Math.abs(i-3.5)*-4+14,17,16);break;
   }
+  if(E.mustache){g.fillStyle='#2a1a10';g.beginPath();g.moveTo(200,MY-26);g.quadraticCurveTo(256,MY-60,312,MY-26);g.quadraticCurveTo(256,MY-38,200,MY-26);g.fill();}
+  if(E.sweat){g.fillStyle='#8fd3ff';g.beginPath();g.moveTo(410,150);g.quadraticCurveTo(436,196,420,212);g.quadraticCurveTo(396,214,398,190);g.closePath();g.fill();shine(408,190,5);}
+  if(E.zz){g.fillStyle='#4a6fd8';g.font='bold 54px sans-serif';g.fillText('z',400,140);g.font='bold 38px sans-serif';g.fillText('z',440,96);}
+  if(E.snowpatch){g.fillStyle='#f4f8ff';g.beginPath();g.moveTo(356,280);g.bezierCurveTo(428,264,472,320,452,392);g.bezierCurveTo(412,428,340,408,336,356);g.bezierCurveTo(320,320,332,292,356,280);g.fill();
+    g.fillStyle='rgba(170,195,230,.7)';for(let i=0;i<40;i++){const a=i*2.4,r=(i*7)%50;g.beginPath();g.arc(396+Math.cos(a)*r,344+Math.sin(a)*r,3+(i%3),0,7);g.fill();}}
 });}
-
 // ---------------- clothing ----------------
 function starField(g,w,h,col){g.fillStyle=col;g.font='bold 34px sans-serif';g.textAlign='center';for(let y=24;y<h;y+=58)for(let x=(y/58%2)*30+20;x<w;x+=60)g.fillText('★',x,y+12);}
 export function shirtFront(type,col,acc){return cv(256,256,(g)=>{
@@ -95,35 +126,43 @@ export function legTex(col,shoe,stripe,pattern){return cv(128,256,(g)=>{g.fillSt
   g.fillStyle='rgba(0,0,0,.10)';g.fillRect(0,0,128,10);g.fillStyle=hex(shoe);g.fillRect(0,212,128,44);g.fillStyle='#f5f5f5';g.fillRect(0,244,128,12);});}
 
 // ---------------- characters ----------------
-// footprint used by the collision validator: half extents (x across the arms, z front/back)
-export const HUMAN_HALF=[2.05,0.6];
+// Roblox R6 proportions. Arms hinge at the shoulder joint (inner edge, 0.5 below the top of the arm),
+// so a raised or swinging arm stays attached to the torso with no gap.
+export const HUMAN_HALF=[2.0,0.6];
 export function makeChar(o){
-  const {skin=0xd9a066,top='tee',shirt=0x3366cc,acc=null,sleeveStripe=null,pants=0x333344,pantStripe=null,shoe=0x222222,hair='short',hairCol=0x2a1a10,face='smile',scale=1,glasses=false,mustache=false,glove=null,snow=false,pattern=null,scarf=null}=o;
-  const g=new THREE.Group();const U={snow,skin:snow?0xf4f8ff:skin};
+  const {skin=0xd9a066,top='tee',shirt=0x3366cc,acc=null,sleeveStripe=null,pants=0x333344,pantStripe=null,shoe=0x222222,hair='short',hairCol=0x2a1a10,capCol=0xd8312b,face='smile',scale=1,glasses=false,glove=null,snow=false,pattern=null,scarf=null}=o;
+  const g=new THREE.Group();const U={snow,skin:snow?0xf4f8ff:skin,face,blinkSeed:(o.seed??Math.floor(Math.random()*1000))};
   const SK=snow?0xf4f8ff:skin;
   const skinM=snow?snowMat:MC(skin);
   const clothM=(t)=>snow&&!pattern?snowMat:MT(t);
   const sideCloth=clothM(plainCloth(shirt,pattern));
   const torsoMats=snow&&!pattern?[snowMat,snowMat,snowMat,snowMat,snowMat,snowMat]:[sideCloth,sideCloth,MC(shirt),MC(shade(shirt,.8)),MT(shirtFront(top,shirt,acc)),MT(plainCloth(shirt,pattern))];
-  const torso=rb(2,2,1,torsoMats,0.12);torso.position.y=3;g.add(torso);
+  const torso=rb(2,2,1,torsoMats,0.05);torso.position.y=3;g.add(torso);
   const sl=clothM(sleeveTex(shirt,SK,sleeveStripe,pattern,snow?null:glove));const armMats=[sl,sl,snow&&!pattern?snowMat:MC(shirt),skinM,sl,sl];
   const lg=clothM(legTex(pants,snow&&!pattern?0xf4f8ff:shoe,pantStripe,pattern));const legMats=[lg,lg,snow&&!pattern?snowMat:MC(pants),snow&&!pattern?snowMat:MC(shoe),lg,lg];
-  const mk=(mats,x,y)=>{const p=new THREE.Group();const m=rb(1,2,1,mats,0.1);m.position.y=-1;p.add(m);p.position.set(x,y,0);g.add(p);return p;};
-  U.legL=mk(legMats,-0.5,2);U.legR=mk(legMats,0.5,2);U.armL=mk(armMats,-1.5,4);U.armR=mk(armMats,1.5,4);
-  const head=new THREE.Group();head.position.y=4.02;g.add(head);U.head=head;
+  const limb=(mats,px,py,mx,my)=>{const p=new THREE.Group();const m=rb(1,2,1,mats,0.05);m.position.set(mx,my,0);p.add(m);p.position.set(px,py,0);g.add(p);return p;};
+  U.legL=limb(legMats,-0.5,2,0,-1);U.legR=limb(legMats,0.5,2,0,-1);
+  U.armL=limb(armMats,-1.0,3.5,-0.5,-0.5);U.armR=limb(armMats,1.0,3.5,0.5,-0.5);
+  const head=new THREE.Group();head.position.y=4.0;g.add(head);U.head=head;
   U.faces={};const fm=MT(faceTex(face,U.skin));if(snow)fm.roughness=.85;
   const headMats=[skinM,skinM,skinM,skinM,fm,skinM];
-  const hm=rb(1.3,1.2,1.2,headMats,0.22);hm.position.y=0.62;head.add(hm);U.headMesh=hm;
-  const H=(m,x,y,z)=>{m.position.set(x,y,z);head.add(m);return m;};
+  const hm=rb(1.3,1.2,1.2,headMats,0.2);hm.position.y=0.62;head.add(hm);U.headMesh=hm;
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.36,0.2,12),skinM);neck.position.y=0.04;head.add(neck);
+  const H=(m,x,y,z)=>{m.position.set(x,y,z);m.castShadow=true;head.add(m);return m;};
   const hc=snow?snowMat:MC(hairCol);
-  const shortHair=()=>{H(rb(1.42,0.42,1.34,hc,0.16),0,1.2,-0.02);H(rb(1.42,0.8,0.32,hc,0.12),0,0.92,-0.52);H(rb(0.2,0.6,1.1,hc,0.08),-0.66,0.95,-0.05);H(rb(0.2,0.6,1.1,hc,0.08),0.66,0.95,-0.05);H(rb(1.2,0.22,0.3,hc,0.08),0.12,1.05,0.55).rotation.z=-0.12;};
+  const shortHair=(top=true)=>{if(top)H(rb(1.42,0.42,1.34,hc,0.16),0,1.2,-0.02);H(rb(1.42,0.8,0.32,hc,0.12),0,0.92,-0.52);H(rb(0.2,0.6,1.1,hc,0.08),-0.66,0.95,-0.05);H(rb(0.2,0.6,1.1,hc,0.08),0.66,0.95,-0.05);if(top)H(rb(1.2,0.22,0.3,hc,0.08),0.12,1.05,0.55).rotation.z=-0.12;};
   if(hair==='short'||hair==='pigtails'||hair==='spiky')shortHair();
+  if(hair==='cap'){shortHair(false);// hair shows at the sides, back and under the brim
+    const cm=snow?snowMat:MC(capCol);const dome=new THREE.Mesh(new THREE.SphereGeometry(0.76,28,14,0,Math.PI*2,0,Math.PI/2),cm);dome.scale.set(1,0.72,0.94);H(dome,0,1.18,-0.02);
+    H(rb(1.46,0.2,1.36,cm,0.08),0,1.2,-0.02);const brim=rb(1.3,0.1,0.75,cm,0.05);H(brim,0,1.22,0.82);brim.rotation.x=0.12;
+    const btn=new THREE.Mesh(new THREE.SphereGeometry(0.1,10,8),snow?snowMat:MC(shade(capCol,.7)));H(btn,0,1.72,-0.02);
+    H(rb(0.9,0.14,0.26,hc,0.06),0,1.06,0.56);}
   if(hair==='spiky'){for(let i=0;i<6;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(0.22,0.6,6),hc);c.castShadow=true;const a=-0.55+i*0.22;c.position.set(a,1.55,-0.1+((i%2)?0.15:-0.1));c.rotation.set(-0.3,0,a*0.6);head.add(c);}}
   if(hair==='pigtails'){for(const s of [-1,1]){const b=new THREE.Mesh(new THREE.SphereGeometry(0.34,16,12),hc);b.castShadow=true;b.position.set(s*0.88,0.95,-0.2);head.add(b);
     const tie=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.06,8,16),snow?snowMat:MC(0xff4fa0));tie.position.set(s*0.72,0.98,-0.2);tie.rotation.y=Math.PI/2;head.add(tie);}}
   if(hair==='bun'||hair==='graybun'){const bc=hair==='graybun'&&!snow?MC(0xd5d5d5):hc;H(rb(1.42,0.4,1.34,bc,0.16),0,1.2,-0.02);H(rb(1.42,0.9,0.32,bc,0.12),0,0.9,-0.52);H(rb(0.2,0.7,1.1,bc,0.08),-0.66,0.9,-0.05);H(rb(0.2,0.7,1.1,bc,0.08),0.66,0.9,-0.05);
     const b=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),bc);b.position.set(0,1.55,-0.35);b.castShadow=true;head.add(b);}
-  if(hair==='beanie'){const bm=snow?snowMat:MC(hairCol);const d=new THREE.Mesh(new THREE.SphereGeometry(0.76,24,12,0,Math.PI*2,0,Math.PI/2),bm);d.scale.set(1,0.78,0.95);d.position.set(0,1.0,0);d.castShadow=true;head.add(d);
+  if(hair==='beanie'){shortHair(false);const bm=snow?snowMat:MC(hairCol===0x2a1a10?0x22305a:o.beanieCol||0x22305a);const d=new THREE.Mesh(new THREE.SphereGeometry(0.76,24,12,0,Math.PI*2,0,Math.PI/2),bm);d.scale.set(1,0.78,0.95);d.position.set(0,1.0,0);d.castShadow=true;head.add(d);
     H(rb(1.46,0.32,1.36,snow?snowMat:MC(0xf3efe6),0.12),0,1.02,0);const pom=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),snow?snowMat:MC(0xf3efe6));pom.position.set(0,1.62,0);head.add(pom);}
   if(hair==='tophat'){const tm=snow?snowMat:MC(0x1b1b1f);H(rb(1.9,0.12,1.7,tm,0.05),0,1.3,0);H(new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,1.1,24),tm),0,1.9,0);const band=new THREE.Mesh(new THREE.CylinderGeometry(0.635,0.635,0.18,24),snow?snowMat:MC(0xb01e2a));band.position.set(0,1.48,0);head.add(band);
     H(rb(0.24,0.5,1.0,snow?snowMat:MC(0x9a9a9a),0.1),-0.68,0.85,-0.1);H(rb(0.24,0.5,1.0,snow?snowMat:MC(0x9a9a9a),0.1),0.68,0.85,-0.1);}
@@ -133,21 +172,29 @@ export function makeChar(o){
   if(scarf){const sm=snow?snowMat:MC(scarf);const s1=rb(1.6,0.4,1.25,sm,0.15);s1.position.y=4.05;g.add(s1);const s2=rb(0.42,1.0,0.2,sm,0.08);s2.position.set(0.45,3.6,0.62);g.add(s2);}
   g.scale.setScalar(scale);g.userData=U;U.scale=scale;return g;
 }
-export function setFace(ch,kind){const U=ch.userData;if(!U.faces[kind])U.faces[kind]=faceTex(kind,U.skin);const m=U.headMesh.material[4];if(m.map!==U.faces[kind]){m.map=U.faces[kind];m.needsUpdate=true;}}
+// setFace(ch,kind,{t,talk}): picks the expression, blinks every few seconds, and moves the mouth while talking.
+export function setFace(ch,kind,o={}){const U=ch.userData;U.face=kind;let blink=false,talk=0;
+  if(o.t!==undefined){const per=3.1+(U.blinkSeed%7)*0.23;const ph=(o.t+U.blinkSeed*0.37)%per;blink=ph<0.13;if(o.talk)talk=((o.t*8.5)%1<0.5)?1:2;}
+  const key=kind+(blink?'|b':'')+(talk?'|t'+talk:'');if(!U.faces[key])U.faces[key]=faceTex(kind,U.skin,{blink,talk});
+  const m=U.headMesh.material[4];if(m.map!==U.faces[key]){m.map=U.faces[key];m.needsUpdate=true;}}
 export function setShadow(ch,on){ch.traverse(o=>{if(o.isMesh)o.castShadow=on;});}
-export function pose(ch,{walk=0,run=0,wave=0,armsOut=0.12,point=0,reach=0,sit=0,carry=0,swing=-1,head=0,headX=0}={}){
-  const u=ch.userData;const amp=run?0.95:0.55;const ph=walk||run;const s=Math.sin(ph),w=ph?1:0;
-  u.legL.rotation.set(amp*s*w,0,0);u.legR.rotation.set(-amp*s*w,0,0);
-  u.armL.rotation.set(-amp*s*w,0,-armsOut);u.armR.rotation.set(amp*s*w,0,armsOut);
-  if(wave){u.armR.rotation.set(0,0,2.5+0.35*Math.sin(wave));}
-  if(point){u.armR.rotation.set(-1.45*point,0,0.05);}
-  if(reach){u.armL.rotation.set(-1.35*reach,0,-0.05);}
-  if(carry){u.armL.rotation.set(-1.1*carry,0,0.12);u.armR.rotation.set(-1.1*carry,0,-0.12);}
-  if(swing>=0){const a=swing<0.5?-2.6*(swing/0.5):-2.6+3.4*((swing-0.5)/0.5);u.armL.rotation.set(a,0,0.25);u.armR.rotation.set(a,0,-0.25);}
+// pose: walk/run are gait phases that must come from distance travelled (see stride()); amp scales the swing with speed.
+export function pose(ch,{walk=0,run=0,amp=1,wave=0,point=0,reach=0,sit=0,carry=0,armsUp=0,hips=0,head=0,headX=0,headZ=0,armsOut=0}={}){
+  const u=ch.userData;const A=(run?0.95:0.6)*amp;const ph=walk||run;const s=Math.sin(ph);const w=ph?1:0;
+  u.legL.rotation.set(A*s*w,0,0);u.legR.rotation.set(-A*s*w,0,0);
+  u.armL.rotation.set(-A*s*w*(run?1.1:0.9),0,-armsOut);u.armR.rotation.set(A*s*w*(run?1.1:0.9),0,armsOut);
+  if(wave){u.armR.rotation.set(0,0,2.55+0.35*Math.sin(wave));}
+  if(point){u.armR.rotation.set(-1.5*point,0,0);}
+  if(reach){u.armL.rotation.set(-1.35*reach,0,0);u.armR.rotation.set(-1.35*reach,0,0);}
+  if(carry){u.armL.rotation.set(-1.15*carry,0,0);u.armR.rotation.set(-1.15*carry,0,0);}
+  if(armsUp){u.armL.rotation.set(0,0,-2.7*armsUp);u.armR.rotation.set(0,0,2.7*armsUp);}
+  if(hips){u.armL.rotation.set(0,0,-0.5*hips);u.armR.rotation.set(0,0,0.5*hips);}
   if(sit){u.legL.rotation.set(-1.5*sit,0,0);u.legR.rotation.set(-1.5*sit,0,0);}
-  u.head.rotation.set(headX,head,0);
+  u.head.rotation.set(headX,head,headZ);
 }
-
+// stride length per half gait cycle, used to turn distance travelled into a leg phase (no foot sliding, no running in place)
+export const STRIDE={walk:1.9,run:3.0};
+export function stride(dist,run=false){return dist/(run?STRIDE.run:STRIDE.walk)*Math.PI;}
 // ---------------- snowmen ----------------
 function lumpy(r,detail=4,amt=0.035){const g=new THREE.IcosahedronGeometry(r,detail);const p=g.attributes.position;const v=new THREE.Vector3();
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=Math.sin(v.x*5.1)*Math.sin(v.y*4.3+1)*Math.sin(v.z*4.7+2);v.multiplyScalar(1+amt*n);p.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();return g;}
@@ -190,3 +237,63 @@ export function crowdGeometry(){const parts=[];const add=(g,y)=>{const c=g.clone
   const coal=[];for(const [x,y,z] of [[-0.27,4.63,0.7],[0.27,4.63,0.7],[0,3.2,0.98],[0,2.75,0.98]]){const c=new THREE.SphereGeometry(0.12,6,4);c.translate(x,y,z);const n=c.attributes.position.count;c.setAttribute('color',new THREE.Float32BufferAttribute(new Array(n*3).fill(0.12),3));coal.push(c);}
   const nose=new THREE.ConeGeometry(0.13,0.7,8);nose.rotateX(Math.PI/2);nose.translate(0,4.45,1.05);{const n=nose.attributes.position.count;const a=[];for(let i=0;i<n;i++)a.push(1,0.45,0.08);nose.setAttribute('color',new THREE.Float32BufferAttribute(a,3));}
   const all=[...parts,...coal,nose].map(g=>{const ng=g.toNonIndexed();ng.deleteAttribute('uv');return ng;});return mergeGeometries(all);}
+
+// ---------------- framing ----------------
+// Boxes of the visible parts of a character, in world space (axis aligned).
+const _b=new THREE.Box3();
+export function bodyBox(o){o.updateWorldMatrix(true,true);_b.makeEmpty();o.traverseVisible(m=>{if(m.isMesh&&!m.userData.noFrame){m.geometry.boundingBox||m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);_b.union(bb);}});return _b.clone();}
+const _v=new THREE.Vector3();
+function corners(b){const out=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])out.push(new THREE.Vector3(x,y,z));return out;}
+// how a box sits on screen: 'in' fully inside the frame (with pad), 'out' fully outside, 'cut' partly in
+export function boxOnScreen(cam,b,pad=0){cam.updateMatrixWorld(true);let inside=0,outside=0,behind=0;const cs=corners(b);
+  for(const c of cs){_v.copy(c).applyMatrix4(cam.matrixWorldInverse);if(_v.z>-cam.near){behind++;continue;}_v.applyMatrix4(cam.projectionMatrix);
+    if(Math.abs(_v.x)<=1-pad&&Math.abs(_v.y)<=1-pad)inside++;else outside++;}
+  if(inside===8)return 'in';
+  if(inside===0){// fully outside only if all corners are off the same side (otherwise the box straddles the frame)
+    if(behind===8)return 'out';
+    const ps=cs.map(c=>{const p=c.clone().applyMatrix4(cam.matrixWorldInverse);return p.z<0?p.applyMatrix4(cam.projectionMatrix):null;}).filter(Boolean);
+    if(behind===0&&(ps.every(p=>p.x>1)||ps.every(p=>p.x<-1)||ps.every(p=>p.y>1)||ps.every(p=>p.y<-1)))return 'out';}
+  return 'cut';}
+// Place the camera so that every target is fully in frame.
+// yaw/pitch: direction from the subject to the camera; zoom>=1 backs off from the tightest fit; aim shifts the look point (world units).
+export function fitCam(cam,targets,{yaw=0,pitch=0.12,fov=50,zoom=1.2,pad=0.06,aim=[0,0,0],minDist=3,lookY=0}={}){
+  cam.fov=fov;cam.updateProjectionMatrix();
+  const boxes=targets.map(t=>t.isBox3?t:bodyBox(t)).filter(b=>!b.isEmpty());if(!boxes.length)return;const all=new THREE.Box3();boxes.forEach(b=>all.union(b));
+  const c=all.getCenter(new THREE.Vector3()).add(new THREE.Vector3(...aim));c.y+=lookY;
+  const d=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+  const ok=(dist)=>{cam.position.copy(c).addScaledVector(d,dist);cam.lookAt(c);cam.updateMatrixWorld(true);return boxes.every(b=>boxOnScreen(cam,b,pad)==='in');};
+  let lo=minDist,hi=600;if(ok(lo)){hi=lo;}else{for(let i=0;i<28;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m;}}
+  const dist=hi*Math.max(1,zoom);cam.position.copy(c).addScaledVector(d,dist);cam.lookAt(c);cam.updateMatrixWorld(true);return {center:c,dist};}
+
+// ======================= occluders =======================
+// Hide small scenery (lamps, fences, porch roofs, trees, bushes) that sits between the
+// camera and a hero character, so characters are never blocked. Big pieces (walls,
+// ground, whole houses) are left alone and reported in .blocked for the checker.
+const _occHidden=[];const _ray=new THREE.Raycaster();const _bb=new THREE.Box3();const _sz=new THREE.Vector3();
+export function restoreOccluders(){while(_occHidden.length)_occHidden.pop().visible=true;}
+function _small(o,lim){_bb.setFromObject(o);_bb.getSize(_sz);return Math.max(_sz.x,_sz.y,_sz.z)<lim;}
+export function clearOccluders(cam,set,heroes,o={}){
+  const lim=o.limit??12;const blocked=[],hidden=[];if(!set)return {blocked,hidden};
+  const heroSet=new Set();heroes.forEach(h=>h.traverse(m=>heroSet.add(m)));
+  const cands=[];set.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&m.visible&&!heroSet.has(m)&&m!==set.ground&&!m.userData.noOcc){
+    _bb.setFromObject(m);_bb.getSize(_sz);if(_sz.y<0.5&&Math.max(_sz.x,_sz.z)>15)return;cands.push(m);}});
+  const cp=cam.position;
+  for(const h of heroes){const b=bodyBox(h);if(b.isEmpty()||boxOnScreen(cam,b,0)==='out')continue;
+    const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());
+    const pts=[];for(let k=0;k<=8;k++){const y=b.min.y+s.y*(0.06+0.88*k/8);pts.push(new THREE.Vector3(c.x,y,c.z));}
+    pts.push(new THREE.Vector3(b.min.x+s.x*0.2,c.y,c.z),new THREE.Vector3(b.max.x-s.x*0.2,c.y,c.z),new THREE.Vector3(c.x,c.y,b.min.z+s.z*0.2),new THREE.Vector3(c.x,c.y,b.max.z-s.z*0.2));
+    for(let pass=0;pass<4;pass++){let any=false;
+      for(const p of pts){const d=p.clone().sub(cp);const L=d.length();_ray.set(cp,d.normalize());_ray.far=L-0.15;
+        const hits=_ray.intersectObjects(cands,false).filter(x=>x.object.visible&&shownIn(x.object));if(!hits.length)continue;
+        const m=hits[0].object;let top=m;while(top.parent&&top.parent!==set)top=top.parent;
+        let tgt=_small(top,lim)?top:(_small(m,lim)?m:null);
+        if(!tgt&&o.walls){_bb.setFromObject(m);_bb.getSize(_sz);if(Math.min(_sz.x,_sz.y,_sz.z)<0.7)tgt=m;}
+        if(tgt){tgt.visible=false;_occHidden.push(tgt);any=true;hidden.push(h.name+'>'+(tgt.name||tgt.type));}else{_bb.setFromObject(m);_bb.getSize(_sz);blocked.push(h.name+'<'+(m.name||top.name||'big')+'['+_sz.toArray().map(v=>v.toFixed(1))+' top '+(()=>{_bb.setFromObject(top);_bb.getSize(_sz);return _sz.toArray().map(v=>v.toFixed(1))})()+']');}}
+      if(!any)break;}}
+  // another hero standing in front of a hero's body centre: report (the camera has to move)
+  for(const h of heroes){const b=bodyBox(h);if(b.isEmpty()||boxOnScreen(cam,b,0)==='out')continue;const c=b.getCenter(new THREE.Vector3());
+    const others=[];heroes.forEach(o2=>{if(o2!==h)o2.traverseVisible(m=>{if(m.isMesh&&!m.userData.noFrame)others.push(m);});});
+    const d=c.clone().sub(cp);const L=d.length();_ray.set(cp,d.normalize());_ray.far=L-0.2;const hit=_ray.intersectObjects(others,false)[0];
+    if(hit){let o2=hit.object;while(o2.parent&&!heroes.includes(o2))o2=o2.parent;blocked.push(h.name+' behind '+o2.name);}}
+  return {blocked:[...new Set(blocked)],hidden};}
+function shownIn(o){while(o){if(!o.visible)return false;o=o.parent;}return true;}

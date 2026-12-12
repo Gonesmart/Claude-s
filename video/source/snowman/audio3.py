@@ -65,10 +65,10 @@ bed=bed[:int(SR*DUR)]
 bed.astype(np.float32).tofile(S+'/aud/bed.f32')
 subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(SR),'-ac','1','-i',S+'/aud/bed.f32',S+'/aud/bed.wav'],check=True)
 # final mix: voice (compressed), music looped & ducked under voice, sfx bed lightly ducked
-fc=("[0:a]aresample=48000,apad,atrim=0:%.2f,acompressor=threshold=-20dB:ratio=3:attack=5:release=120,volume=1.0,asplit=3[v][vk1][vk2];"
-    "[1:a]aresample=48000,aloop=loop=1:size=%d,atrim=0:%.2f,afade=t=in:d=1.5,afade=t=out:st=%.2f:d=1.2,volume=0.30[m];"
+fc=("[0:a]aresample=48000,rubberband=pitch=1.1225:pitchq=quality,apad,atrim=0:%.2f,acompressor=threshold=-20dB:ratio=3:attack=5:release=120,volume=1.0,asplit=3[v][vk1][vk2];"
+    "[1:a]aresample=48000,atrim=0:%.2f,afade=t=in:d=1.5,afade=t=out:st=%.2f:d=1.2,volume=0.30[m];"
     "[m][vk1]sidechaincompress=threshold=0.04:ratio=6:attack=20:release=350[md];"
     "[2:a]volume=1.4[b];[b][vk2]sidechaincompress=threshold=0.05:ratio=2.5:attack=10:release=250[bd];"
-    "[v][md][bd]amix=inputs=3:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.2:LRA=11[out]")%(DUR,int(142.05*48000),DUR,DUR-1.3)
-subprocess.run(['ffmpeg','-y','-v','error','-i',S+'/snow/narration105.mp3','-i',S+'/music/Winter_Reflections.mp3','-i',S+'/aud/bed.wav','-filter_complex',fc,'-map','[out]','-ar','48000','-ac','2',S+'/aud/mix.wav'],check=True)
+    "[v][md][bd]amix=inputs=3:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.2:LRA=11[out]")%(DUR,DUR,DUR-1.3)
+subprocess.run(['ffmpeg','-y','-v','error','-i',S+'/snow/narration105.mp3','-i',S+'/music2/user_bg_loop.wav','-i',S+'/aud/bed.wav','-filter_complex',fc,'-map','[out]','-ar','48000','-ac','2',S+'/aud/mix.wav'],check=True)
 print('ok')

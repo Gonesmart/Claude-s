@@ -31,7 +31,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import * as L from '/lib.js';
-const {rnd,reseed,cv,hex,shade,MS,MC,MT,rb,snowMat,snowTex,faceTex,makeChar,setFace,setShadow,pose,makeSnowman,snowPose,crowdGeometry}=L;
+const {rnd,reseed,cv,hex,shade,MS,MC,MT,rb,snowMat,snowTex,faceTex,makeChar,setFace,setShadow,pose,stride,makeSnowman,snowPose,crowdGeometry,fitCam,bodyBox,boxOnScreen,clearOccluders,restoreOccluders}=L;
 const WORDS=window.__WORDS__,SENT=window.__SENT__,USE_AO=window.__AO__!==false;
 const W=1080,H=1920;
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
@@ -92,7 +92,7 @@ window.__collide=()=>{const out=[];const st=(ACTIVE?ACTIVE.statics:[]).concat(EX
 // ======================= placement helpers =======================
 function ground(x,z){return ACTIVE&&ACTIVE.ground?ACTIVE.ground(x,z):0;}
 // human: footprint 4.0 wide (arm to arm) x 1.2 deep, height 5.4, all times scale
-function P(ch,x,z,ry=0,o={}){ch.visible=true;const s=ch.userData.scale;const y=o.y!==undefined?o.y:ground(x,z);ch.position.set(x,y,z);ch.rotation.set(o.rx||0,ry,0);setShadow(ch,true);pose(ch,o.pose||{});
+function P(ch,x,z,ry=0,o={}){ch.visible=true;const s=ch.userData.scale;const y=o.y!==undefined?o.y:ground(x,z);ch.position.set(x,y,z);ch.rotation.set(o.rx||0,ry,0);setShadow(ch,true);pose(ch,o.pose||{});setFace(ch,o.face||ch.userData.face,{t:NOW,talk:o.talk});if(o.rx)NOOCC.add(ch);
   if(!o.noreg)regO(ch.name,x,z,2.0*s,0.6*s,ry,5.4*s,y);return ch;}
 // snowman: circle body + stick-arm bar
 function S(sn,x,z,ry=0,o={}){sn.visible=true;const sc=o.scale||1;sn.scale.setScalar(sc);sn.userData.scale=sc;const y=o.y!==undefined?o.y:ground(x,z);sn.position.set(x,y,z);sn.rotation.set(0,ry,0);
@@ -124,7 +124,7 @@ const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32
 const flakes=new THREE.Points(fg,new THREE.PointsMaterial({map:flakeTex,size:0.22,transparent:true,depthWrite:false,color:0xffffff,opacity:.95}));flakes.frustumCulled=false;scene.add(flakes);
 function snowfall(t,on,speed=2.0,c=cam.position){flakes.visible=on;if(!on)return;const p=fg.attributes.position.array;
   for(let i=0;i<NF;i++){const bx=fb[i*4],by=fb[i*4+1],bz=fb[i*4+2],ph=fb[i*4+3];let y=((by-t*speed)%40+40)%40;
-    let x=bx+Math.sin(t*0.7+ph)*0.6+t*0.4;x=((x+30)%60+60)%60-30;p[i*3]=c.x+x;p[i*3+1]=c.y-14+y;p[i*3+2]=c.z+bz;}
+    let x=bx+Math.sin(t*0.7+ph)*0.6+t*0.4;x=((x+30)%60+60)%60-30;if(x*x+(y-14)*(y-14)+bz*bz<9){y+=20;}p[i*3]=c.x+x;p[i*3+1]=c.y-14+y;p[i*3+2]=c.z+bz;}
   fg.attributes.position.needsUpdate=true;}
 const windowsGlass=[];const lampBulbs=[];const lampLights=[];
 function setMode(mode){
@@ -210,7 +210,7 @@ function snowHouse(set,x,z,f,col,roofCol,id){
   set.add(h);
   const W_=(lx,lz)=>[x+f*lx,z+f*lz];
   const add=(n,lx,lz,hx,hz,hh,y0=0)=>{const [wx,wz]=W_(lx,lz);sO(set,n,wx,wz,hx,hz,0,hh,y0);};
-  add('house',0,0,5.8,4.8,14);add('roof',0,0,7.0,5.5,6,7.2);
+  add('house',0,0,5.8,4.8,14);add('roof',0,0,7.0,5.5,6,7.2);add('porchroof',0,5.75,3.8,1.45,0.9,4.35);
   for(const s of [-1,1]){const [px,pz]=W_(s*3.2,6.7);sC(set,'porchpost',px,pz,0.25,4.8);add('rail',s*2.4,6.75,0.8,0.12,1.8);
     const [b1x,b1z]=W_(s*4.6,7.1);sC(set,'bush',b1x,b1z,0.8,1.5);const [b2x,b2z]=W_(s*5.7,6.6);sC(set,'bush',b2x,b2z,0.65,1.3);
     add('fence',s*4.35,14.3,2.65,0.15,1.6);}
@@ -237,7 +237,7 @@ const town=mkSet('town',townGround);
  for(let i=0;i<40;i++){const x=RR(-200,200),z=RR(40,120);pine(town,x,z,RR(1,1.6));const z2=RR(-120,-40);pine(town,RR(-200,200),z2,RR(1,1.6));}
 }
 const OUR=4;// HN index of our house (x=0)
-const GARDEN=[4.4,HZN+10.9];const PORCH=[0,HZN+6.3];
+const GARDEN=[4.4,HZN+10.9];const PORCH=[0,HZN+9.0];
 // ---------------- TOWN SQUARE (x=200) ----------------
 const SQX=200;
 function squareGround(x,z){const dx=x-SQX;if(Math.abs(dx)<3&&z>-8&&z<-5)return 1.2;if(Math.abs(dx)<13&&z>-12&&z<-9){return z<-11?1.2:z<-10?0.8:0.4;}return 0;}
@@ -389,21 +389,21 @@ const trackMesh=new THREE.InstancedMesh(new THREE.CircleGeometry(0.42,12),MS({co
 function tracks(list){const m4=new THREE.Matrix4();const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));let i=0;for(const [x,y,z] of list){if(i>=900)break;m4.compose(V(x,y+0.035,z),q,V(1,1.35,1));trackMesh.setMatrixAt(i++,m4);}trackMesh.count=i;trackMesh.instanceMatrix.needsUpdate=true;trackMesh.visible=i>0;}
 function trackLine(x0,z0,x1,z1,step=1.1,w=0.55,gy=0){const out=[];const L=Math.hypot(x1-x0,z1-z0);const n=Math.floor(L/step);const ux=(x1-x0)/L,uz=(z1-z0)/L;
   for(let k=0;k<=n;k++){const s=k%2?1:-1;const x=x0+ux*k*step-uz*s*w,z=z0+uz*k*step+ux*s*w;out.push([x,typeof gy==='function'?gy(x,z):gy,z]);}return out;}
-const TR_GARDEN=trackLine(GARDEN[0],GARDEN[1]+1.5,0.8,HZN+8.0,1.0,0.5,0).concat(trackLine(0.6,HZN+7.6,0.3,HZN+7.0,0.8,0.4,0.3));
+const TR_GARDEN=trackLine(GARDEN[0],GARDEN[1]+1.5,0.8,HZN+10.8,1.0,0.5,0).concat(trackLine(0.6,HZN+10.4,0.3,HZN+9.9,0.8,0.4,0.3));
 const TR_STREET=[];for(let k=0;k<26;k++){const x0=RR(-24,24),z0=RR(-4,6);TR_STREET.push(...trackLine(x0,z0,x0+RR(-6,6),z0+RR(20,40),1.2,0.5,0).filter(p=>p[2]<10.0&&!(p[2]>4.5)));}
 const TR_FOREST=trackLine(CX+0.5,CZ+240,CX-0.4,CZ+100,1.15,0.6,0).concat(trackLine(CX-3.6,CZ+240,CX-3.0,CZ+100,1.3,0.6,0)).concat(trackLine(CX+3.4,CZ+235,CX+3.1,CZ+100,1.2,0.55,0));
 
 // ======================= cast =======================
-function C(name,o){const c=makeChar(o);c.name=name;scene.add(c);c.visible=false;return c;}
-const me=C('me',{skin:0xc98b5a,top:'hoodie',shirt:0xffc93c,pants:0x3a5fa8,shoe:0xffffff,hair:'cap',hairCol:0xd8312b,face:'smile',glove:0x2a2a2a});
+function C(name,o){let h=7;for(const ch of name)h=(h*31+ch.charCodeAt(0))%997;const c=makeChar({seed:h,...o});c.name=name;scene.add(c);c.visible=false;return c;}
+const me=C('me',{skin:0xc98b5a,top:'hoodie',shirt:0xffc93c,pants:0x3a5fa8,shoe:0xffffff,hair:'cap',hairCol:0x2a1a10,capCol:0xd8312b,face:'smile',glove:0x2a2a2a});
 const lily=C('lily',{skin:0xc98b5a,top:'parka',shirt:0xff74b0,pants:0x7a4fd1,shoe:0xffffff,hair:'pigtails',hairCol:0x3b2414,face:'happy',scale:0.78,glove:0xffffff});
 const lilyPJ=C('lilyPJ',{skin:0xc98b5a,top:'pajama',shirt:0xff8cc0,pants:0xff8cc0,shoe:0xffd0e4,hair:'pigtails',hairCol:0x3b2414,face:'sleep',scale:0.78,pattern:'pajama'});
-const dad=C('dad',{skin:0xb87a4b,top:'jacket',shirt:0x2b4f9e,acc:0xf2c14e,pants:0x4a4a52,shoe:0x3b2414,hair:'short',hairCol:0x161616,face:'serious',glove:0x222222});
+const dad=C('dad',{face2:0,skin:0xb87a4b,top:'jacket',shirt:0x2b4f9e,acc:0xf2c14e,pants:0x4a4a52,shoe:0x3b2414,hair:'short',hairCol:0x161616,face:'serious',glove:0x222222});
 const mom=C('mom',{skin:0xc98b5a,top:'sweater',shirt:0xb03a5b,pants:0x34344a,shoe:0x3b2414,hair:'bun',hairCol:0x3b2414,face:'smile'});
 const grandma=C('grandma',{skin:0xf1c9a5,top:'coat',shirt:0x7b5ea7,pants:0x4a4a52,shoe:0x3b2414,hair:'graybun',glasses:true,face:'happy',scale:0.9});
 const mayor=C('mayor',{skin:0xe8b48a,top:'suit',shirt:0x1f2a44,acc:0xc0392b,pants:0x1f2a44,shoe:0x111111,hair:'tophat',face:'smile'});
-const noah=C('noah',{skin:0x8d5a3b,top:'parka',shirt:0x2e8b57,pants:0x2c3e50,shoe:0xffffff,hair:'beanie',hairCol:0x22305a,face:'smile',glove:0x222222});
-const towns=[[0xe74c3c,'parka','beanie',0x2c3e50],[0x3498db,'jacket','short',0x7a4a22],[0xf39c12,'hoodie','spiky',0x111111],[0x9b59b6,'parka','pigtails',0x3b2414],[0x1abc9c,'sweater','cap',0xd8312b],[0xe84393,'coat','bun',0x2a1a10]]
+const noah=C('noah',{skin:0x8d5a3b,top:'parka',shirt:0x2e8b57,pants:0x2c3e50,shoe:0xffffff,hair:'beanie',hairCol:0x1b1b1b,beanieCol:0x22305a,face:'smile',glove:0x222222});
+const towns=[[0xe74c3c,'parka','beanie',0x2c3e50],[0x3498db,'jacket','short',0x7a4a22],[0xf39c12,'hoodie','spiky',0x111111],[0x9b59b6,'parka','pigtails',0x3b2414],[0x1abc9c,'sweater','cap',0x111111],[0xe84393,'coat','bun',0x2a1a10]]
   .map(([c,t,h,hc],i)=>C('town'+i,{skin:[0xf1c9a5,0xd9a066,0xb87a4b,0x8d5a3b,0xe8b48a,0xc98b5a][i],top:t,shirt:c,acc:0xffffff,pants:[0x2c3e50,0x3a5fa8,0x222222][i%3],shoe:0xffffff,hair:h,hairCol:hc,face:i%2?'happy':'smile',glove:0x333333}));
 // snow figures (statues made of snow)
 const figs=[['figTown',{hair:'beanie'}],['figTeacher',{hair:'bun',scale:1}],['figNeighbor',{hair:'short'}],['figMayor',{hair:'tophat'}],['figKid',{hair:'cap',scale:0.85}],['figGran',{hair:'graybun',scale:0.9}]]
@@ -434,7 +434,7 @@ function teddyBear(){const g=new THREE.Group();const fur=MS({color:0xa86b3c,roug
   sp(0.2,-0.5,0.15,0.1);sp(0.2,0.5,0.15,0.1);sp(0.22,-0.28,-0.5,0.15);sp(0.22,0.28,-0.5,0.15);const bow=rb(0.5,0.2,0.12,MC(0xff4fa0),0.05);bow.position.set(0,0.42,0.38);g.add(bow);return g;}
 const bear=teddyBear();scene.add(bear);const bear2=teddyBear();scene.add(bear2);bear2.scale.setScalar(0.9);
 const pkg=rb(1.2,1.0,1.0,MC(0xb7834c),0.04);{const tp=new THREE.Mesh(new THREE.BoxGeometry(1.22,0.12,1.02),MC(0xe8d6a8));pkg.add(tp);}scene.add(pkg);
-const frame=new THREE.Group();{const f=rb(1.1,1.4,0.12,MC(0x3b2414),0.03);frame.add(f);const p=new THREE.Mesh(new THREE.PlaneGeometry(0.9,1.2),MT(cv(64,80,(g)=>{g.fillStyle='#9fc3e8';g.fillRect(0,0,64,80);g.fillStyle='#c98b5a';g.fillRect(14,20,14,20);g.fillStyle='#ff74b0';g.fillRect(36,30,12,22);g.fillStyle='#ffc93c';g.fillRect(12,40,18,24);})));p.position.z=0.07;frame.add(p);}scene.add(frame);
+const photo=new THREE.Group();{const f=rb(1.1,1.4,0.12,MC(0x3b2414),0.03);photo.add(f);const p=new THREE.Mesh(new THREE.PlaneGeometry(0.9,1.2),MT(cv(64,80,(g)=>{g.fillStyle='#9fc3e8';g.fillRect(0,0,64,80);g.fillStyle='#c98b5a';g.fillRect(14,20,14,20);g.fillStyle='#ff74b0';g.fillRect(36,30,12,22);g.fillStyle='#ffc93c';g.fillRect(12,40,18,24);})));p.position.z=0.07;photo.add(p);}scene.add(photo);
 const clothes=new THREE.Group();{[[0xffc93c,0],[0xff74b0,0.28],[0x3a5fa8,0.56]].forEach(([c,y])=>{const b=rb(1.3,0.26,1.0,MC(c),0.08);b.position.y=y;clothes.add(b);});}scene.add(clothes);
 const toyCar=new THREE.Group();{const b=rb(1.2,0.45,0.7,MC(0x2e6fbf),0.1);b.position.y=0.35;toyCar.add(b);const t=rb(0.7,0.35,0.6,MC(0x9fd8ff),0.08);t.position.y=0.72;toyCar.add(t);for(const [x,z] of [[-0.4,0.36],[0.4,0.36],[-0.4,-0.36],[0.4,-0.36]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.12,12),MC(0x111111));w.rotation.x=Math.PI/2;w.position.set(x,0.17,z);toyCar.add(w);}}scene.add(toyCar);
 const dog=new THREE.Group();{const fm=MC(0xc8894a);const b=rb(0.9,0.8,1.9,fm,0.15);b.position.y=1.0;dog.add(b);const hd=rb(0.85,0.8,0.8,fm,0.18);hd.position.set(0,1.6,1.15);dog.add(hd);
@@ -463,8 +463,30 @@ function faceMap(ch,tex){const m=ch.userData.headMesh.material[4];if(m.map!==tex
 // ======================= captions =======================
 const CW=WORDS.map((w,i)=>({w:w.w.replace(/[.,!?"“”]+/g,'').toLowerCase(),s:w.s,e:Math.min(w.e+0.25,WORDS[i+1]?WORDS[i+1].s:w.e+0.4)}));
 function caption(t){const el=$('cap');const w=CW.find(w=>t>=w.s&&t<w.e);if(!w){el.textContent='';return;}
-  const k=clamp((t-w.s)/0.08);el.textContent=w.w;el.style.transform=`scale(${lerp(0.8,1,k)})`;}
-const talking=(t)=>CW.some(w=>t>=w.s&&t<w.e-0.2)&&((t*7.5)%1<0.55);
+  const k=clamp((t-w.s)/0.08);const big=EMPH.has(w.w);el.textContent=w.w;el.style.color=big?'#ff4a4a':'#E6FF2B';el.style.transform=`scale(${lerp(big?0.6:0.8,big?1.12:1,k)}) rotate(${big?-3:0}deg)`;}
+const speaking=(t,a,b)=>t>=a&&t<b&&CW.some(w=>t>=w.s&&t<w.e-0.15);
+// ======================= camera language =======================
+// key words get a quick zoom punch (and a red caption); scares add a short shake
+const EMPH=new Set(['midnight','teeth','inside','destroy','immediately','strange','smiling','shovel','twice','knocking','terrifying','teddy','every','staring','disappeared','thousands','enormous','stealing','dude','lily','eyes','help','smiled','snow','waiting','home','mouth','pajamas']);
+const PUNCHES=CW.filter(w=>EMPH.has(w.w)).map(w=>w.s);
+function punchAt(t){let p=0;for(const s of PUNCHES){const d=t-s;if(d>=0&&d<0.7)p=Math.max(p,Math.exp(-d*5)*clamp(d/0.06));}return p;}
+let NOW=0,SHAKE=0;
+// frame: auto-framed camera that always keeps every target fully in frame
+function frame(targets,o={}){const z=o.zoom??1.2;const pz=1+(z-1)*(1-0.8*punchAt(NOW));
+  fitCam(cam,targets,{...o,zoom:pz});
+  if(o.drift!==false){const a=0.05;cam.position.x+=Math.sin(NOW*0.9)*a;cam.position.y+=Math.sin(NOW*1.3+1)*a;}}
+function shakeNow(amount){SHAKE=Math.max(SHAKE,amount);}
+// ======================= movement =======================
+function plen(pts){let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return L;}
+function along(pts,s){let acc=0;for(let i=1;i<pts.length;i++){const [x0,z0]=pts[i-1],[x1,z1]=pts[i];const L=Math.hypot(x1-x0,z1-z0);if(s<=acc+L||i===pts.length-1){const k=L?clamp((s-acc)/L):0;return [x0+(x1-x0)*k,z0+(z1-z0)*k,Math.atan2(x1-x0,z1-z0)];}acc+=L;}return [pts[0][0],pts[0][1],0];}
+// go: moves a character along a path between t0 and t1 (shot-local); legs move only as far as the body travels
+function go(ch,pts,t0,t1,lt,o={}){const L=plen(pts),D=t1-t0;const f=u=>L*(o.linear?clamp(u):ease(u));const u=(lt-t0)/D;const s=f(u);const sp=(f(u+0.02/D)-f(u-0.02/D))/0.04;
+  const run=!!o.run;const amp=clamp(sp/(run?4.2:1.7));const [x,z,ry]=along(pts,s);
+  const ps={...(o.pose||{}),amp};ps[run?'run':'walk']=stride(s,run)+(amp>0.02?1e-4:0);if(amp<=0.02){ps.walk=0;ps.run=0;}
+  P(ch,x,z,o.ry??ry,{...o,pose:ps});return [x,z,ry,amp];}
+// goS: snowmen have no legs, they hop along the path
+function goS(sn,pts,t0,t1,lt,o={}){const L=plen(pts),D=t1-t0;const f=u=>L*(o.linear?clamp(u):ease(u));const u=(lt-t0)/D;const s=f(u);const sp=(f(u+0.02/D)-f(u-0.02/D))/0.04;
+  const amp=clamp(sp/1.6);const [x,z,ry]=along(pts,s);const ph=s/1.3*Math.PI;S(sn,x,z,o.ry??ry,o);sn.position.y+=Math.abs(Math.sin(ph))*0.32*amp*(o.scale||1);sn.rotation.x=0.07*amp;return [x,z,ry,amp];}
 
 // ======================= shots =======================
 const T=SENT.map(s=>s.start);T[0]=0;
@@ -474,232 +496,232 @@ const ROOM=(X)=>{setMode('night');hemi.intensity=0.8;setSun(X,-9,10,40,-60,22);}
 const DAY=(tx,tz,span=34)=>{setMode('day');setSun(tx,tz,-28,50,30,span);};
 const DUSK=(tx,tz,span=45)=>{setMode('dusk');setSun(tx,tz,30,40,60,span);};
 const yardSM=(i)=>[HN[i]+GARDEN[0],GARDEN[1]];
-const smFace=(sn,k)=>{snowPose(sn,{smile:k});};
-// 0 hook: night street, the yard snowmen come alive
-shot(0,(t,lt)=>{use('town');NIGHT(-8,-12);
-  [2,3,4,5].forEach((i,k)=>{const [x,z]=yardSM(i);const head=i===3?lerp(0,0.85,ease((lt-2.2)/0.5)):0;S(sm[k],x,z,0,{pose:{head,arms:i===3?-0.25*ease((lt-2.4)/0.4):0}});});
-  $('top').textContent=lt<3.3?'12:00 AM':'';
-  const k=ease(lt/3.5);camAt(V(lerp(-2,-6.5,k),lerp(3.0,3.6,k),lerp(-2.0,-8.8,k)),V(lerp(-6,-11.2,k),lerp(3.0,4.4,k),-15.1),50);});
-// 1 people build snowmen to help
+const flash=(rgba)=>{$('flash').style.background=rgba;};
+
+// 0 hook: midnight, a yard snowman comes alive
+shot(0,(t,lt)=>{use('town');NIGHT(-12,-14);const [x,z]=yardSM(3);
+  const k=ease((lt-1.9)/0.6);S(sm[1],x,z,0,{pose:{head:0.7*k,arms:-0.5*k,smile:0}});sm[1].position.y+=0.25*Math.sin(clamp((lt-1.9)/0.35)*Math.PI);
+  $('top').textContent=lt<3.3?'12:00 AM':'';if(lt>1.9&&lt<2.1)shakeNow(0.12);
+  frame([sm[1]],{yaw:lerp(0.55,0.15,ease(lt/3.5)),pitch:0.14,zoom:lerp(1.9,1.3,ease(lt/3.5)),fov:48});});
+// 1 people build snowmen to help with daily tasks
 shot(T[1],(t,lt)=>{use('town');DAY(16,-14);const [x,z]=yardSM(5);
-  S(sm[0],x,z,-0.3,{pose:{head:lerp(0,-0.9,ease((lt-1.6)/0.6)),wave:lt>2.3?lt*9:0}});P(towns[1],x-3.7,z+0.3,Math.PI/2,{pose:{reach:lt<1.5?0.8:0,wave:lt>2.6?lt*9:0}});
-  P(towns[4],24.5,-9.0,-0.9);towns[4].userData.head.rotation.y=0.3;
-  const k=ease(lt/3.8);camAt(V(x-2.5+k,4.6,-6.5),V(x-1.8,3.2,z),54);});
-// 2a clean streets
-shot(T[2],(t,lt)=>{use('town');DAY(-20,-2);allow('sm1','plow');const x=-30+lt*3.2;S(sm[1],x,-2.0,Math.PI/2,{pose:{carry:1}});
-  plow.visible=true;plow.position.set(x+2.6,0.45,-2.0);plow.rotation.set(0,Math.PI/2,0);snowPile.visible=true;snowPile.position.set(x+3.4,0,-2);snowPile.rotation.y=Math.PI/2;
-  regO('plow',x+2.6,-2.0,0.12,1.3,Math.PI/2,1,0);
-  camAt(V(x+5.5,3.0,6.0),V(x+1.5,2.6,-2.0),50);});
+  S(sm[0],x,z,-0.3,{pose:{head:lerp(0,-0.9,ease((lt-1.6)/0.6)),wave:lt>2.3?lt*9:0,arms:0.9}});
+  P(towns[1],x-3.7,z+0.3,Math.PI/2,{face:lt>2.4?'happy':'smile',pose:{reach:lt<1.5?0.8*Math.abs(Math.sin(lt*4)):0,wave:lt>2.6?lt*9:0}});
+  frame([sm[0],towns[1]],{yaw:lerp(0.35,0.1,ease(lt/3.8)),pitch:0.32,zoom:lerp(1.3,1.12,ease(lt/3.8))});});
+// 2a clean the streets
+shot(T[2],(t,lt)=>{use('town');DAY(-26,-2);allow('sm1','plow');const [x]=goS(sm[1],[[-31,-2],[-26.2,-2]],0,1.4,lt,{linear:true,pose:{carry:1}});
+  plow.visible=true;plow.position.set(x+2.6,0.45,-2.0);plow.rotation.set(0,Math.PI/2,0);snowPile.visible=true;snowPile.position.set(x+3.4,0,-2);snowPile.rotation.y=Math.PI/2;regO('plow',x+2.6,-2.0,0.12,1.3,Math.PI/2,1,0);
+  frame([sm[1],plow,snowPile],{yaw:0.75,pitch:0.15,zoom:1.18});});
 // 2b deliver packages
-shot(T[2]+1.4,(t,lt)=>{use('town');DAY(-16,-16);const hx=HN[3];const z=HZN+8.6-Math.min(lt,0.6)*0.6;
-  S(sm[2],hx+0.2,z,Math.PI,{pose:{carry:1}});pkg.visible=true;pkg.position.set(hx+0.2,2.95,z-1.45);
-  camAt(V(hx+5.5,3.6,HZN+11.5),V(hx,3.0,HZN+7.4),50);});
-// 2c walking dogs
-shot(T[2]+2.7,(t,lt)=>{use('town');DAY(10,-9);const x=4+lt*2.3;S(sm[3],x,-9.2,Math.PI/2,{pose:{arms:0.9}});
-  dog.visible=true;dog.position.set(x+4.0,0.3,-9.0);dog.rotation.set(0,Math.PI/2,0);dog.userData.legs.forEach((l,i)=>l.rotation.x=Math.sin(t*14+(i%2?0:Math.PI))*0.6);regO('dog',x+4.0,-9.0,0.5,1.25,Math.PI/2,2.2,0.3);
-  rope(leash,V(x+2.4,3.0*1+0.3,-8.75),V(x+4.6,1.6,-9.0));
-  camAt(V(x+7.5,2.4,-4.5),V(x+3,1.8,-9.0),52);});
-// 3 grandma carried
-shot(T[3],(t,lt)=>{use('town');DAY(8,7);const x=-2+lt*1.6;S(sm[4],x,7.0,Math.PI/2,{scale:1.25,pose:{carry:1}});
-  P(grandma,x+1.9,7.0,Math.PI/2,{y:0.3+2.1,noreg:true,pose:{sit:1,wave:lt>1.8?lt*8:0}});grandma.userData.head.rotation.y=-0.4;
-  camAt(V(x+9,4.8,-1.5),V(x+1,4,7),52);});
-// 4 mayor and his army
+shot(T[2]+1.4,(t,lt)=>{use('town');DAY(-16,-16);const hx=HN[3];const [x,z]=goS(sm[2],[[hx+0.2,HZN+10.6],[hx+0.2,HZN+9.0]],0,0.7,lt,{pose:{carry:1}});
+  pkg.visible=true;pkg.position.set(x,2.95+sm[2].position.y,z-1.45);
+  frame([sm[2],pkg],{yaw:1.0,pitch:0.18,zoom:1.18});});
+// 2c walk the dogs
+shot(T[2]+2.7,(t,lt)=>{use('town');DAY(10,-9);const [x,,,amp]=goS(sm[3],[[4,-9.2],[7.3,-9.2]],0,1.46,lt,{linear:true,pose:{arms:0.9}});
+  dog.visible=true;dog.position.set(x+4.0,0.3,-9.0);dog.rotation.set(0,Math.PI/2,0);const ph=(x+4)/0.9*Math.PI;dog.userData.legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+(i%2?0:Math.PI))*0.6);regO('dog',x+4.0,-9.0,0.5,1.25,Math.PI/2,2.2,0.3);
+  rope(leash,V(x+1.6,3.2,-8.8),V(x+4.6,1.6,-9.0));
+  frame([sm[3],dog],{yaw:0.55,pitch:0.12,zoom:1.15});});
+// 3 grandma gets carried
+shot(T[3],(t,lt)=>{use('town');DAY(6,7);const [x]=goS(sm[4],[[-2,7],[3.6,7]],0,3.74,lt,{linear:true,scale:1.25,pose:{carry:1}});sm[4].rotation.x=0;
+  P(grandma,x+1.9,7.0,Math.PI/2,{y:0.3+2.1+(sm[4].position.y-0.3),noreg:true,face:'happy',pose:{sit:1,wave:lt>1.8?lt*8:0,head:-0.5}});
+  frame([sm[4],grandma],{yaw:lerp(2.45,2.85,lt/3.7),pitch:0.15,zoom:1.15});});
+// 4 the mayor's army
 shot(T[4],(t,lt)=>{use('square');DAY(SQX,0,40);army.visible=true;army.userData.pts.forEach(([x,z],i)=>regC('army'+i,x,z,1.4,5.3,0,'crowd'));
-  P(mayor,SQX,-6.4,0,{pose:{wave:lt>1.5?lt*7:0}});
-  const k=ease(lt/3.9);camAt(V(lerp(SQX+16,SQX+9,k),lerp(14,7.5,k),lerp(26,19,k)),V(SQX,lerp(3,4.5,k),-3),52);});
-// 5 lived peacefully
+  P(mayor,SQX,-6.4,0,{face:lt>1.4?'happy':'smile',pose:{wave:lt>1.5?lt*7:0}});
+  frame([mayor],{yaw:lerp(0.45,0.2,ease(lt/3.9)),pitch:lerp(0.5,0.22,ease(lt/3.9)),zoom:lerp(4.2,2.2,ease(lt/3.9)),fov:52});});
+// 5 everyone lived peacefully
 shot(T[5],(t,lt)=>{use('town');DAY(0,-1);
-  [[towns[0],-14],[towns[2],-6],[towns[5],2]].forEach(([c,x0],i)=>P(c,x0+lt*2.1,-9.1,Math.PI/2,{pose:{walk:t*7+i}}));
-  [sm[5],sm[6],sm[7]].forEach((s,i)=>S(s,8-i*8-lt*1.8,7.0,-Math.PI/2,{pose:{arms:0.9,wave:i===1?t*8:0}}));
-  P(lily,-3,-2.5,-0.6,{pose:{wave:t*9}});setFace(lily,'happy');
-  camAt(V(lerp(-10,-6,lt/2.8),5.0,13.5),V(-2,2.5,-2),50);});
+  go(towns[0],[[-11,-9.1],[-5.2,-9.1]],0,2.8,lt,{linear:true,face:'happy'});go(towns[2],[[-3,-9.1],[2.8,-9.1]],0,2.8,lt,{linear:true,face:'smile'});
+  goS(sm[5],[[8,7],[3.2,7]],0,2.8,lt,{linear:true,pose:{arms:0.9}});goS(sm[6],[[0,7],[-4.8,7]],0,2.8,lt,{linear:true,pose:{arms:0.9,wave:t*8}});
+  P(lily,-2.5,-2.0,-0.5,{face:'excited',pose:{wave:t*9}});
+  frame([towns[0],towns[2],sm[5],sm[6],lily],{yaw:lerp(-0.15,0.1,lt/2.8),pitch:0.62,zoom:1.04});});
 // 6 three rules
-shot(T[6],(t,lt)=>{use('town');NIGHT(4,-14);const [x,z]=yardSM(4);S(ourSM,x,z,0,{pose:{}});smFace(ourSM,0);$('top').textContent='3 rules';
-  const k=ease(lt/2);camAt(V(x+lerp(2.5,1.2,k),4.2,lerp(-7.6,-9.6,k)),V(x,4.4,z),45);});
-// 7 rule 1: teeth
-shot(T[7],(t,lt)=>{use('town');NIGHT(-12,-14);const [x,z]=yardSM(3);S(sm[8],x,z,0,{teeth:true});$('top').textContent='rule #1';
-  $('flash').style.background=`rgba(140,0,20,${0.18+0.12*Math.sin(lt*6)})`;
-  const k=ease(lt/2.3);camAt(V(x+0.4,lerp(4.8,4.6,k),lerp(-9.4,-11.4,k)),V(x,4.3,z),40);});
-// 8 rule 2: never invite inside
-shot(T[8],(t,lt)=>{use('door');NIGHT(DX,0);const a=lt<1.5?1.5:lerp(1.5,0,ease((lt-1.5)/0.8));setBigDoor(a);
-  S(sm[9],DX,3.3,Math.PI,{pose:{arms:0.9}});P(towns[3],DX-0.8,-5.6,0,{pose:{}});setFace(towns[3],'worried');towns[3].userData.head.rotation.y=0.25*Math.sin(lt*9);
-  $('top').textContent='rule #2';camAt(V(DX+3.2,5.4,-11.5),V(DX-0.5,3.6,2),50);});
-// 9 rule 3: smiling without a mouth -> destroy
-shot(T[9],(t,lt)=>{use('town');NIGHT(-12,-14);const [x,z]=yardSM(3);S(sm[10],x,z,0,{pose:{smile:ease((lt-0.9)/1.0)}});$('top').textContent='rule #3';
-  if(lt>3.0)$('flash').style.background=`rgba(200,0,0,${0.45*Math.max(0,1-(lt-3.0)/0.5)})`;
-  const k=ease(lt/4);camAt(V(x,lerp(4.5,4.6,k),lerp(-9.0,-11.6,k)),V(x,4.4,z),42);});
-// 10 Lily and I built a snowman in our garden
+shot(T[6],(t,lt)=>{use('town');NIGHT(4,-14);const [x,z]=GARDEN;S(ourSM,x,z,0,{pose:{arms:0.9}});$('top').textContent='3 rules';
+  frame([ourSM],{yaw:lerp(-0.25,0.05,ease(lt/2)),pitch:0.3,zoom:lerp(1.5,1.15,ease(lt/2))});});
+// 7 rule 1: never give a snowman human teeth
+shot(T[7],(t,lt)=>{use('town');NIGHT(-12,-14);const [x,z]=yardSM(3);S(sm[8],x,z,0,{teeth:true,pose:{arms:-0.3*Math.sin(lt*3)}});$('top').textContent='rule #1';
+  flash(`rgba(140,0,20,${0.16+0.1*Math.sin(lt*6)})`);if(lt<0.25)shakeNow(0.1);
+  frame([sm[8]],{yaw:-0.12,pitch:0.08,zoom:lerp(1.3,1.04,ease(lt/2.3))});});
+// 8 rule 2: never invite one inside
+shot(T[8],(t,lt)=>{use('door');NIGHT(DX,0);const a=lt<1.4?1.5:lerp(1.5,0,ease((lt-1.4)/0.8));setBigDoor(a);
+  S(sm[9],DX,3.3,Math.PI,{pose:{arms:0.9,head:0.2*Math.sin(lt*2)}});P(towns[3],DX-0.8,-5.6,0,{face:'scared',pose:{head:0.35*Math.sin(lt*9),reach:lt>1.2&&lt<2.3?0.6:0}});
+  $('top').textContent='rule #2';frame([sm[9],towns[3]],{yaw:0.38,pitch:0.14,zoom:1.08});});
+// 9 rule 3: smiling without a mouth -> destroy it
+shot(T[9],(t,lt)=>{use('town');NIGHT(-12,-14);const [x,z]=yardSM(3);S(sm[10],x,z,0,{pose:{arms:0.9,smile:ease((lt-0.9)/1.0)}});$('top').textContent='rule #3';
+  if(lt>3.0){flash(`rgba(200,0,0,${0.45*Math.max(0,1-(lt-3.0)/0.5)})`);if(lt<3.3)shakeNow(0.15);}
+  frame([sm[10]],{yaw:0,pitch:0.05,zoom:lerp(1.5,1.03,ease(lt/4))});});
+// 10 Lily and I built a snowman in the garden
 shot(T[10],(t,lt)=>{use('town');DAY(2,-15);const [x,z]=GARDEN;S(ourSM,x,z,0,{pose:{arms:1}});
-  P(me,x-3.3,z,Math.PI/2,{pose:{reach:0.7+0.2*Math.sin(t*4)}});setFace(me,'happy');
-  P(lily,x+3.0,z+0.2,-Math.PI/2,{pose:{reach:lt>1.4?0.9:0.3}});setFace(lily,'happy');
-  const k=ease(lt/4);camAt(V(lerp(x-2.5,x-1.5,k),4.2,-4.0),V(x-0.4,2.8,z),52);});
-// 11 the following morning something was strange (empty garden, tracks)
-shot(T[11],(t,lt)=>{use('town');DAY(2,-15);tracks(TR_GARDEN);
-  const k=ease(lt/2.7);camAt(V(lerp(9,7.5,k),4.8,-8.6),V(lerp(4.4,2.5,k),0.8,lerp(-15,-17,k)),50);});
-// 12 the snowman was standing outside our front door
-shot(T[12],(t,lt)=>{use('town');DAY(0,-20);tracks(TR_GARDEN);S(ourSM,PORCH[0],PORCH[1],0,{});
-  P(me,1.6,HZN+12.6,Math.PI+0.15,{pose:{}});setFace(me,'scared');
-  const k=ease(lt/3.2);camAt(V(lerp(7.0,6.0,k),4.4,lerp(HZN+17.2,HZN+16.0,k)),V(0.5,3.4,HZN+6),48);});
-// 13 it had no mouth but it was smiling
-shot(T[13],(t,lt)=>{use('town');DAY(0,-20);S(ourSM,PORCH[0],PORCH[1],0,{pose:{smile:1}});
-  const k=ease(lt/3.2);const y=PORCH[1];camAt(V(0.3,5.0+0.06*k,lerp(y+4.2,y+3.2,k)),V(0,5.0,y),38);});
+  P(me,x-3.3,z,Math.PI/2,{face:'happy',pose:{reach:0.55+0.3*Math.abs(Math.sin(t*3))}});
+  P(lily,x+3.0,z+0.2,-Math.PI/2,{face:lt>2?'excited':'happy',pose:{reach:lt>1.4?0.9:0.3,head:lt>2.8?0.6:0}});
+  frame([ourSM,me,lily],{yaw:lerp(-0.15,0.2,lt/4.1),pitch:0.38,zoom:1.1});});
+// 11 the next morning something was strange
+shot(T[11],(t,lt)=>{use('town');DAY(2,-15);tracks(TR_GARDEN);P(me,-2.0,-14.0,lerp(0.4,1.9,ease((lt-0.6)/1.2)),{face:lt>1.4?'shocked':'worried'});
+  frame([me],{yaw:lerp(1.1,0.6,lt/2.8),pitch:0.5,zoom:lerp(2.2,1.7,ease(lt/2.8)),aim:[3,0,-2]});});
+// 12 it was standing outside our front door
+shot(T[12],(t,lt)=>{use('town');DAY(0,-20);tracks(TR_GARDEN);S(ourSM,PORCH[0],PORCH[1],0,{pose:{arms:0.9}});
+  P(me,3.4,HZN+12.3,Math.PI+0.45,{face:'scared',pose:{head:0.15*Math.sin(lt*2)}});
+  frame([ourSM,me],{yaw:lerp(-0.45,-0.25,lt/3.3),pitch:0.2,zoom:lerp(1.25,1.1,ease(lt/3.3))});});
+// 13 no mouth, but smiling
+shot(T[13],(t,lt)=>{use('town');DAY(0,-20);S(ourSM,PORCH[0],PORCH[1],0,{pose:{arms:0.9,smile:1,head:0.12*Math.sin(lt*1.5)}});
+  frame([ourSM],{yaw:0,pitch:0.06,zoom:lerp(1.35,1.02,ease(lt/3.2))});});
 // 14 dad destroyed it with a shovel
-shot(T[14],(t,lt)=>{use('town');DAY(0,-20);const hit=0.95;const y=PORCH[1];
-  if(lt<hit)S(ourSM,PORCH[0],y,0,{pose:{smile:1}});else{ourSM.visible=false;burst(PORCH[0],0.6,y,lt-hit,-1);}
-  P(dad,0,y+2.6,Math.PI,{pose:{}});shovel.visible=true;setFace(dad,'angry');
-  const s=clamp(lt/1.2);const a=s<0.6?lerp(-0.5,-3.0,ease(s/0.6)):lerp(-3.0,-1.0,ease((s-0.6)/0.4));dad.userData.armR.rotation.set(a,0,-0.15);dad.userData.armL.rotation.set(a,0,0.15);
-  const k=ease(lt/2.4);camAt(V(lerp(8.0,7.2,k),4.2,y+3.0),V(0.5,3.0,y+1.2),52);});
-// 15 the next morning it was back in our garden
-shot(T[15],(t,lt)=>{use('town');DAY(2,-15);const [x,z]=GARDEN;S(ourSM,x,z,0,{pose:{smile:1}});
-  const k=ease(lt/3);camAt(V(lerp(-1,1.5,k),lerp(6,4.6,k),-6.5),V(x,3.4,z),52);});
-// 16 but this time it was twice as tall
-shot(T[16],(t,lt)=>{use('town');DAY(3,-14);S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:{smile:1}});
-  P(me,0.2,-9.3,Math.PI+0.2,{pose:{}});setFace(me,'scared');me.userData.head.rotation.x=-0.35;
-  const k=ease(lt/2.3);camAt(V(lerp(2.6,2.4,k),lerp(1.6,1.3,k),lerp(-5.6,-6.2,k)),V(4.6,lerp(6,7.8,k),-14.9),60);});
+shot(T[14],(t,lt)=>{use('town');DAY(0,-20);const hit=0.95;const y=PORCH[1];const tg=[dad];
+  if(lt<hit){S(ourSM,PORCH[0],y,0,{pose:{arms:0.9,smile:1}});tg.push(ourSM);}else{ourSM.visible=false;burst(PORCH[0],0.6,y,lt-hit,-1);if(lt<hit+0.3)shakeNow(0.2);}
+  P(dad,-1.6,y+3.0,Math.PI+0.35,{face:'angry'});shovel.visible=true;
+  const s=clamp(lt/1.2);const a=s<0.6?lerp(-0.5,-3.0,ease(s/0.6)):lerp(-3.0,-1.0,ease((s-0.6)/0.4));dad.userData.armR.rotation.set(a,0,0);dad.userData.armL.rotation.set(a,0,0);
+  frame(tg.concat(lt<hit?[]:[chunks]),{yaw:1.15,pitch:0.5,zoom:1.12,aim:[0,0,0]});});
+// 15 next morning it was back in the garden
+shot(T[15],(t,lt)=>{use('town');DAY(2,-15);const [x,z]=GARDEN;S(ourSM,x,z,0,{pose:{arms:0.9,smile:1}});
+  P(me,-1.0,-13.0,2.1,{face:'shocked',pose:{}});
+  frame([ourSM,me],{yaw:lerp(0.15,0.35,lt/3),pitch:0.35,zoom:lerp(1.3,1.1,ease(lt/3))});});
+// 16 twice as tall
+shot(T[16],(t,lt)=>{use('town');DAY(3,-14);S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:{arms:0.9,smile:1}});
+  P(me,0.2,-9.3,Math.PI+0.2,{face:'scared',pose:{headX:-0.35}});
+  frame([ourSM,me],{yaw:lerp(-0.05,0.12,lt/2.3),pitch:lerp(0.0,-0.05,lt/2.3),zoom:lerp(1.2,1.05,ease(lt/2.3)),fov:58});});
 // 17 that night: knocking on my bedroom window
-shot(T[17],(t,lt)=>{use('bed');ROOM(BX);setCurtains(0);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  P(me,BX-5.2,-0.1,0,{rx:-Math.PI/2,y:2.0,noreg:true,pose:{}});setFace(me,lt<1.3?'sleep':'scared');me.userData.head.rotation.set(0,lt>1.5?0.5:0,0);
-  const k=ease(lt/4);camAt(V(lerp(BX-0.6,BX-1.2,k),5.2,lerp(3.6,2.8,k)),V(BX-5.0,2.3,-3.6),50);});
+shot(T[17],(t,lt)=>{use('bed');ROOM(BX);setCurtains(0);
+  P(me,BX-5.2,-0.1,0,{rx:-Math.PI/2,y:2.0,noreg:true,face:lt<1.3?'sleep':'scared',pose:{head:lt>1.5?0.5:0}});
+  const kn=[1.2,1.5,2.4,2.7].some(k=>lt>k&&lt<k+0.12);if(kn)shakeNow(0.05);if(lt>1.2&&lt<3.2)$('top').textContent='*knock knock*';
+  frame([me],{yaw:lerp(0.55,0.4,lt/4.2),pitch:0.62,zoom:lerp(1.6,1.35,ease(lt/4.2)),aim:[2.0,0,-1.0]});});
 // 18 I opened the curtains
 shot(T[18],(t,lt)=>{use('bed');ROOM(BX);const k=ease((lt-0.4)/1.1);setCurtains(k);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  P(me,BX,-4.55,Math.PI,{pose:{reach:1-k*0.4}});const u=me.userData;u.armR.rotation.set(-1.4,0,lerp(0.1,-0.6,k));u.armL.rotation.set(-1.4,0,lerp(-0.1,0.6,k));
-  camAt(V(BX+2.2,5.4,1.2),V(BX,4.8,-6),50);});
+  P(me,BX+1.8,-4.55,Math.PI+0.3,{face:'worried',pose:{}});const u=me.userData;u.armR.rotation.set(-1.3,0,lerp(0,0.5,k));u.armL.rotation.set(-1.3,0,lerp(0,-0.5,k));
+  frame([me,ourSM],{yaw:-0.3,pitch:0.12,zoom:1.04});});
 // 19 it was our snowman
-shot(T[19],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  P(me,BX,-4.55,Math.PI,{pose:{}});setFace(me,'scared');
-  camAt(V(BX+1.3,6.0,-1.2),V(BX,5.8,-9.8),40);});
-// 20 but it was holding something terrifying
-shot(T[20],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  bear.visible=true;bear.position.set(BX+1.6,3.9,-7.1);bear.rotation.set(0,-0.2,0.15);
-  const k=ease(lt/2.1);camAt(V(BX+0.3,6.0,lerp(-3.6,-5.0,k)),V(BX,5.9,-9.8),lerp(40,32,k));
-  if(lt>1.4)$('flash').style.background=`rgba(170,0,20,${0.3*Math.sin(clamp((lt-1.4)/0.6)*Math.PI)})`;});
+shot(T[19],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);NOOCC.add(ourSM);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
+  P(me,BX+1.8,-4.55,Math.PI+0.3,{face:'scared',pose:{}});
+  frame([me,ourSM],{yaw:-0.25,pitch:0.1,zoom:1.04});});
+// 20 holding something terrifying
+shot(T[20],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);NOOCC.add(ourSM);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
+  bear.visible=true;bear.position.set(BX-1.4,3.9,-7.1);bear.rotation.set(0,-0.2,0.15);P(me,BX+1.8,-4.55,Math.PI+0.3,{face:'scared',pose:{}});
+  if(lt>1.4){flash(`rgba(170,0,20,${0.3*Math.sin(clamp((lt-1.4)/0.6)*Math.PI)})`);shakeNow(0.06);}
+  frame([me,ourSM],{yaw:0.05,pitch:0.08,zoom:lerp(1.12,1.01,ease(lt/2.1))});});
 // 21 my little sister's teddy bear
-shot(T[21],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  bear.visible=true;bear.position.set(BX+1.6,3.9,-7.1);bear.rotation.set(0,-0.2,0.15);
-  const k=ease(lt/2.3);camAt(V(BX+0.8,lerp(5.0,4.7,k),lerp(-2.4,-3.0,k)),V(BX+1.4,4.1,-7.1),lerp(42,36,k));});
+shot(T[21],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);NOOCC.add(ourSM);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
+  bear.visible=true;bear.position.set(BX-1.4,3.9+0.08*Math.sin(lt*5),-7.1);bear.rotation.set(0,-0.2,0.15+0.1*Math.sin(lt*5));P(me,BX+1.8,-4.4,Math.PI+0.3,{face:'shocked',pose:{point:1}});
+  frame([me,ourSM],{yaw:-0.2,pitch:0.02,zoom:1.03});});
 // 22 I ran into her bedroom
-shot(T[22],(t,lt)=>{use('lily');ROOM(LX);const x=lerp(LX-14,LX+0.6,ease(lt/1.6));
-  P(me,x,-0.2,Math.PI/2,{pose:{run:t*13}});setFace(me,'scared');P(lilyPJ,LX+4.0,-1.2,0,{rx:-Math.PI/2,y:1.9,noreg:true});setFace(lilyPJ,'sleep');
-  camAt(V(LX+6.4,5.6,4.6),V(LX-4,3.0,-0.4),56);});
+shot(T[22],(t,lt)=>{use('lily');ROOM(LX);go(me,[[LX-14,-0.2],[LX+0.6,-0.2]],0,1.7,lt,{run:true,face:'scared'});
+  P(lilyPJ,LX+4.0,-1.2,0,{rx:-Math.PI/2,y:1.9,noreg:true,face:'sleep'});
+  frame([me,lilyPJ],{yaw:0.45,pitch:0.28,zoom:1.08});});
 // 23 Lily was sleeping
-shot(T[23],(t,lt)=>{use('lily');ROOM(LX);P(lilyPJ,LX+4.0,-1.2,0,{rx:-Math.PI/2,y:1.9,noreg:true});setFace(lilyPJ,'sleep');
-  P(me,LX+0.4,-1.0,Math.PI/2,{pose:{}});setFace(me,'worried');me.userData.head.rotation.x=0.3;
-  const k=ease(lt/2.5);camAt(V(LX+4.0,lerp(6.4,5.6,k),lerp(0.0,-1.0,k)),V(LX+4.0,1.9,-4.7),44);});
-// 24 every snowman in town was standing in front of our house
+shot(T[23],(t,lt)=>{use('lily');ROOM(LX);P(lilyPJ,LX+4.0,-1.2,0,{rx:-Math.PI/2,y:1.9,noreg:true,face:'sleep'});
+  P(me,LX+0.4,-1.0,Math.PI/2,{face:'worried',pose:{headX:0.3}});
+  frame([lilyPJ,me],{yaw:lerp(0.25,0.4,lt/2.5),pitch:0.62,zoom:lerp(1.2,1.06,ease(lt/2.5))});});
+// 24 every snowman in town was in front of our house
 shot(T[24],(t,lt)=>{use('town');NIGHT(0,-4,40);streetCrowd.visible=true;aimCrowd(0,HZN+4);streetCrowd.userData.pts.forEach(([x,z],i)=>regC('crowd'+i,x,z,1.4,5.3,townGround(x,z),'crowd'));
-  S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:{smile:1}});
-  const k=ease(lt/5.4);camAt(V(lerp(-3,0,k),lerp(11,12.5,k),-18.6),V(0,1.5,lerp(-2,0,k)),lerp(55,60,k));});
+  S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:{arms:0.9,smile:1}});
+  frame([ourSM],{yaw:lerp(0.35,0.15,lt/5.4),pitch:lerp(0.7,0.6,lt/5.4),zoom:lerp(2.6,2.0,ease(lt/5.4)),fov:56,aim:[-2,0,6]});});
 // 25 all staring at me
 shot(T[25],(t,lt)=>{use('town');NIGHT(0,-4,40);streetCrowd.visible=true;aimCrowd(0,HZN+4);streetCrowd.userData.pts.forEach(([x,z],i)=>regC('crowd'+i,x,z,1.4,5.3,townGround(x,z),'crowd'));
-  S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:{smile:1}});
-  const k=ease(lt/2.3);camAt(V(-1.6,lerp(10.6,10.0,k),-18.8),V(-1.5,4.3,lerp(-3,-6,k)),lerp(44,34,k));$('flash').style.background='rgba(60,0,40,.18)';});
+  const k=ease(lt/2.3);camAt(V(-1.6,lerp(10.6,10.0,k),-18.8),V(-1.5,4.3,lerp(-3,-6,k)),lerp(44,34,k));flash('rgba(60,0,40,.18)');});
 // 26 then they all disappeared
 shot(T[26],(t,lt)=>{use('town');NIGHT(0,-4,40);const gone=lt>1.25;
-  if(!gone){streetCrowd.visible=true;aimCrowd(0,HZN+4);S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:{smile:1}});}else tracks(TR_STREET);
+  if(!gone){streetCrowd.visible=true;aimCrowd(0,HZN+4);}else tracks(TR_STREET);
   if(lt>1.05&&lt<1.45)$('black').style.opacity=1;
   const k=ease(lt/3.4);camAt(V(-1.8,11,-18.8),V(0,1.5,-1.5+k),56);});
 // 27 Noah and I followed the tracks into the forest
-shot(T[27],(t,lt)=>{use('forest');DUSK(CX,CZ+180);tracks(TR_FOREST);const z=CZ+222-lt*2.6;
-  P(me,CX-2.5,z,Math.PI,{pose:{walk:t*7}});P(noah,CX+2.5,z+0.4,Math.PI,{pose:{walk:t*7+1.2}});setFace(noah,'worried');setFace(me,'worried');
-  camAt(V(CX+1.0,4.6,z+11),V(CX,2.6,z-6),52);});
-// 28 we walked for two hours, then saw something terrifying
-shot(T[28],(t,lt)=>{use('forest');DUSK(CX,CZ+130);tracks(TR_FOREST);const z=CZ+118-lt*1.9;
-  P(me,CX-2.5,z,Math.PI,{pose:{walk:lt<3.6?t*7:0}});P(noah,CX+2.5,z+0.4,Math.PI,{pose:{walk:lt<3.6?t*7+1.2:0}});setFace(me,lt>3.6?'scared':'worried');setFace(noah,lt>3.6?'scared':'worried');
-  if(lt<2.4)camAt(V(CX-1.2,4.2,z-8.5),V(CX,4.0,z),50);else{const k=ease((lt-2.4)/2.3);camAt(V(CX+0.5,4.8,z+6.5),V(CX,lerp(4,12,k),z-60),50);}});
+shot(T[27],(t,lt)=>{use('forest');DUSK(CX,CZ+180);tracks(TR_FOREST);
+  go(me,[[CX-2.5,CZ+228],[CX-2.5,CZ+219]],0,3.95,lt,{linear:true,face:'worried'});go(noah,[[CX+2.5,CZ+228.4],[CX+2.5,CZ+219.4]],0,3.95,lt,{linear:true,face:'worried'});
+  frame([me,noah],{yaw:lerp(Math.PI-0.5,Math.PI-0.2,lt/3.9),pitch:0.2,zoom:1.15});});
+// 28 we walked for two hours... then saw something terrifying
+shot(T[28],(t,lt)=>{use('forest');DUSK(CX,CZ+130);tracks(TR_FOREST);
+  go(me,[[CX-2.5,CZ+116],[CX-2.5,CZ+109]],0,3.4,lt,{face:lt>3.4?'scared':'worried'});go(noah,[[CX+2.5,CZ+116.4],[CX+2.5,CZ+109.4]],0,3.4,lt,{face:lt>3.4?'shocked':'worried'});
+  if(lt<2.3)frame([me,noah],{yaw:0.25,pitch:0.2,zoom:1.2});else frame([me,noah],{yaw:Math.PI-0.3,pitch:0.15,zoom:lerp(1.3,1.08,ease((lt-2.3)/2.4))});});
 // 29 thousands of snowmen
-shot(T[29],(t,lt)=>{use('forest');DUSK(CX,CZ,95);const k=ease(lt/1.3);camAt(V(CX+lerp(52,46,k),lerp(64,60,k),CZ+112),V(CX,6,CZ+6),52);});
+shot(T[29],(t,lt)=>{use('forest');DUSK(CX,CZ,170);shakeNow(lt<0.3?0.12:0);frame([giant],{yaw:lerp(0.5,0.3,lt/1.5),pitch:lerp(0.32,0.26,lt/1.5),zoom:lerp(2.6,2.3,ease(lt/1.5)),fov:52});});
 // 30 an enormous snowman taller than buildings
-shot(T[30],(t,lt)=>{use('forest');DUSK(CX,CZ+40,60);P(me,CX-3.2,CZ+101,Math.PI,{pose:{}});P(noah,CX+1.8,CZ+101.4,Math.PI,{pose:{}});setFace(me,'scared');setFace(noah,'scared');
-  me.userData.head.rotation.x=-0.25;noah.userData.head.rotation.x=-0.25;
-  const k=ease(lt/4.7);camAt(V(CX-0.7,lerp(3.4,2.8,k),CZ+110),V(CX,lerp(12,30,k),CZ),lerp(50,58,k));});
+shot(T[30],(t,lt)=>{use('forest');DUSK(CX,CZ+40,60);frame([giant],{yaw:lerp(-0.12,0.12,lt/4.7),pitch:lerp(0.02,0.12,lt/4.7),zoom:lerp(1.35,1.06,ease(lt/4.7)),fov:55});});
 // 31 they were bringing clothes, toys and photos
-shot(T[31],(t,lt)=>{use('forest');DUSK(CX,CZ+65,40);const items=[[bear2,2.6,0],[frame,2.8,0],[clothes,2.5,0],[toyCar,2.4,0]];
-  [-10.5,-3.5,3.5,10.5].forEach((dx,i)=>{const z=CZ+[74,66,70,62][i]-lt*1.5;const s=sm[i];S(s,CX+dx,z,Math.PI,{pose:{carry:1}});const it=items[i][0];it.visible=true;it.position.set(CX+dx,items[i][1]+(it===frame?0.9:0.4),z-1.55);it.rotation.set(0,Math.PI,0);});
-  const k=ease(lt/4.6);camAt(V(CX+lerp(14,8,k),5.0,CZ+84),V(CX,3,CZ+60),50);});
-// 32 why are they stealing our stuff
-shot(T[32],(t,lt)=>{use('forest');DUSK(CX,CZ+95,25);P(me,CX-3.2,CZ+100.2,Math.PI,{pose:{}});P(noah,CX+1.8,CZ+100.6,Math.PI,{pose:{}});setFace(me,'worried');setFace(noah,'worried');
-  me.userData.head.rotation.y=-0.3+0.2*Math.sin(lt*2);const k=ease(lt/2.2);camAt(V(CX-4.6,4.7,lerp(CZ+95.4,CZ+96.0,k)),V(CX-3.2,4.6,CZ+100.2),40);});
+shot(T[31],(t,lt)=>{use('forest');DUSK(CX,CZ+65,40);const items=[[bear2,2.9],[photo,3.6],[clothes,2.8],[toyCar,2.7]];const tg=[];
+  [-10.5,-3.5,3.5,10.5].forEach((dx,i)=>{const z0=CZ+[74,66,70,62][i];const s=sm[i];goS(s,[[CX+dx,z0],[CX+dx,z0-7]],0,4.85,lt,{linear:true,pose:{carry:1}});const it=items[i][0];it.visible=true;it.position.set(CX+dx,items[i][1]+s.position.y,s.position.z-1.55);it.rotation.set(0,Math.PI,0);tg.push(s,it);});
+  tg.push(giant);frame(tg,{yaw:lerp(0.5,0.3,lt/4.8),pitch:0.22,zoom:1.04,fov:54});});
+// 32 why are they stealing our stuff?
+shot(T[32],(t,lt)=>{use('forest');DUSK(CX,CZ+95,25);P(me,CX-3.2,CZ+100.2,Math.PI,{face:'worried',pose:{head:-0.3+0.25*Math.sin(lt*2)}});P(noah,CX+1.8,CZ+100.6,Math.PI,{face:'worried'});
+  frame([me,noah],{yaw:Math.PI-0.75,pitch:0.32,zoom:lerp(1.2,1.08,ease(lt/2.3))});});
 // 33 Noah grabbed my shoulder
-shot(T[33],(t,lt)=>{use('forest');DUSK(CX,CZ+95,25);allow('me','noah');P(me,CX-3.2,CZ+100.2,Math.PI,{pose:{}});P(noah,CX+0.6,CZ+101.6,Math.PI-0.25,{pose:{}});setFace(me,'scared');setFace(noah,'scared');
-  const g=ease((lt-0.3)/0.5);noah.userData.armR.rotation.set(-1.35*g,0,-0.55*g);me.userData.head.rotation.y=lerp(0,-0.9,ease((lt-0.8)/0.5));
-  camAt(V(CX+3.6,5.2,CZ+97.4),V(CX-1.6,4.4,CZ+100.8),44);});
+shot(T[33],(t,lt)=>{use('forest');DUSK(CX,CZ+95,25);allow('me','noah');P(me,CX-3.2,CZ+100.2,Math.PI,{face:lt>0.8?'shocked':'worried',pose:{head:lerp(0,-0.9,ease((lt-0.8)/0.5))}});
+  P(noah,CX+0.6,CZ+101.6,Math.PI-0.25,{face:'scared'});const g=ease((lt-0.3)/0.5);noah.userData.armR.rotation.set(-1.35*g,0,0.45*g);
+  frame([me,noah],{yaw:0.35,pitch:0.25,zoom:1.12});});
 // 34 "Dude, look over there."
-shot(T[34],(t,lt)=>{use('forest');DUSK(CX,CZ+95,25);P(noah,CX+1.8,CZ+100.6,Math.PI+0.25,{pose:{point:1}});setFace(noah,talking(t)?'shout':'scared');P(me,CX-3.2,CZ+100.2,Math.PI,{pose:{}});
-  camAt(V(CX+2.6,4.8,CZ+96.2),V(CX+1.8,4.7,CZ+100.6),38);});
+shot(T[34],(t,lt)=>{use('forest');DUSK(CX,CZ+95,25);P(noah,CX+1.8,CZ+100.6,Math.PI+0.25,{face:'shout',talk:speaking(t,T[34],T[35]),pose:{point:1}});P(me,CX-3.2,CZ+100.2,Math.PI,{face:'shocked',pose:{head:-0.5}});
+  frame([me,noah],{yaw:Math.PI-0.45,pitch:0.18,zoom:1.1});});
 // 35 they were building human figures out of snow
 const FIGX=[-14,-9.4,-4.8,4.8,9.4,14];
-function placeFigs(set){figs.forEach((f,i)=>P(f,CX+FIGX[i],CZ+76,0,{pose:{}}));}
-shot(T[35],(t,lt)=>{use('forest');DUSK(CX,CZ+74,30);placeFigs();figs.forEach(f=>setFace(f,'snowblank'));
-  [0,1,2,3].forEach(i=>{const fx=FIGX[[0,2,3,5][i]];S(sm[i],CX+fx,CZ+71.4,0,{pose:{carry:1,head:0.2*Math.sin(t*3+i)}});});
-  const k=ease(lt/2.7);camAt(V(CX+lerp(-8,-3,k),4.6,CZ+87),V(CX-4,3.0,CZ+74),48);});
+function placeFigs(){figs.forEach((f,i)=>P(f,CX+FIGX[i],CZ+76,0,{face:'snowblank'}));}
+shot(T[35],(t,lt)=>{use('forest');DUSK(CX,CZ+74,30);placeFigs();figs.forEach((f,i)=>{if(i!==2&&i!==3)f.visible=false;});
+  [2,3].forEach((fi,k)=>{S(sm[k],CX+FIGX[fi],CZ+71.4,0,{pose:{carry:1,head:0.2*Math.sin(t*3+k)}});sm[k].userData.armL.rotation.z+=0.2*Math.sin(t*9+k);});
+  frame([figs[2],figs[3],sm[0],sm[1]],{yaw:lerp(0.75,0.6,lt/3),pitch:0.3,zoom:1.08});});
 // 36 they looked exactly like people from our town
-shot(T[36],(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();figs.forEach(f=>setFace(f,'snowblank'));
-  const k=lt/3.45;camAt(V(CX+lerp(-11,11,k),5.4,CZ+89),V(CX+lerp(-11,11,k)*0.8,3.4,CZ+76),54);});
-// 37 neighbors, teachers, even the mayor
-shot(T[37],(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();figs.forEach(f=>setFace(f,'snowblank'));
-  const focus=lt<1.2?FIGX[2]:lt<2.4?FIGX[1]:FIGX[3];const k=ease((lt%1.2)/1.2);camAt(V(CX+focus,4.9,CZ+lerp(83.5,82,k)),V(CX+focus,4.6,CZ+76),40);});
+shot(T[36],(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();const half=lt<1.72;figs.forEach((f,i)=>{if(half?i>2:i<3)f.visible=false;});
+  frame(half?figs.slice(0,3):figs.slice(3),{yaw:half?lerp(0.25,0.05,lt/1.7):lerp(-0.05,-0.25,(lt-1.72)/1.7),pitch:0.2,zoom:1.08});});
+// 37 our neighbors, teachers, even the mayor
+shot(T[37],(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();const idx=lt<1.2?2:lt<2.4?1:3;figs.forEach((f,i)=>{if(i!==idx)f.visible=false;});
+  const k=ease((lt%1.2)/1.2);frame([figs[idx]],{yaw:0.15-0.3*k,pitch:0.12,zoom:lerp(1.25,1.06,k)});});
 // 38 then I saw someone else
-shot(T[38],(t,lt)=>{use('forest');DUSK(CX,CZ+90,25);P(me,CX-0.5,CZ+92,Math.PI,{pose:{}});setFace(me,'scared');
-  const k=ease(lt/1.9);camAt(V(CX-0.3,4.7,lerp(CZ+87.4,CZ+88.2,k)),V(CX-0.5,4.6,CZ+92),36);});
+shot(T[38],(t,lt)=>{use('forest');DUSK(CX,CZ+90,25);P(me,CX-0.5,CZ+92,Math.PI,{face:'shocked',pose:{headX:lt>0.6?-0.1:0}});if(lt>0.6&&lt<0.8)shakeNow(0.08);
+  frame([me],{yaw:Math.PI-0.85,pitch:0.1,zoom:lerp(1.3,1.08,ease(lt/2))});});
 // 39 Lily.
-shot(T[39],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{pose:{}});faceMap(figLily,FBLANK);placeFigs();
-  const k=ease(lt/0.6);camAt(V(CX,3.6,lerp(CZ+93,CZ+89,k)),V(CX,3.4,CZ+84),36);});
+shot(T[39],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{face:'snowblank'});frame([figLily],{yaw:0,pitch:0.1,zoom:lerp(1.3,1.12,ease(lt/0.6))});});
 // 40 a snow figure wearing my sister's pajamas
-shot(T[40],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{pose:{}});faceMap(figLily,FBLANK);placeFigs();
-  const k=ease(lt/2.9);camAt(V(CX+lerp(3.5,1.5,k),lerp(2.6,3.2,k),CZ+90),V(CX,lerp(1.6,3.0,k),CZ+84),40);});
+shot(T[40],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{face:'snowblank'});frame([figLily],{yaw:lerp(-0.5,0.45,lt/2.9),pitch:0.12,zoom:1.1});});
 // 41 I walked toward it
-shot(T[41],(t,lt)=>{use('forest');DUSK(CX,CZ+86,25);P(figLily,CX,CZ+84,0,{pose:{}});faceMap(figLily,FBLANK);placeFigs();
-  const z=lerp(CZ+92.6,CZ+88.2,ease(lt/1.5));P(me,CX-0.4,z,Math.PI,{pose:{walk:lt<1.5?t*6:0}});
-  camAt(V(CX+2.6,5.8,z+6),V(CX,3.0,CZ+84),46);});
+shot(T[41],(t,lt)=>{use('forest');DUSK(CX,CZ+86,25);P(figLily,CX,CZ+84,0,{face:'snowblank'});go(me,[[CX-0.4,CZ+92.6],[CX-0.4,CZ+88.2]],0,1.55,lt,{face:'worried'});
+  frame([figLily,me],{yaw:1.15,pitch:0.15,zoom:1.08});});
 // 42 it opened its eyes
-shot(T[42],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{pose:{}});faceMap(figLily,lt>0.75?FEYES:FBLANK);
-  if(lt>0.75)$('flash').style.background=`rgba(90,200,255,${0.25*Math.max(0,1-(lt-0.75)/0.5)})`;
-  const k=ease(lt/2);camAt(V(CX,3.85,lerp(CZ+88.4,CZ+87.4,k)),V(CX,3.7,CZ+84),36);});
-// 43-44 "Big brother, please help me." "That's not me inside our house."
-shot(T[43],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{pose:{}});faceMap(figLily,talking(t)?FTALK:FEYES);figLily.userData.head.rotation.z=0.06*Math.sin(lt*2);
-  const k=ease(lt/3.4);camAt(V(CX+lerp(0.4,-0.3,k),3.9,lerp(CZ+87.6,CZ+87.0,k)),V(CX,3.7,CZ+84),34);});
+shot(T[42],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{face:lt>0.75?'snoweyes':'snowblank'});
+  if(lt>0.75){flash(`rgba(90,200,255,${0.25*Math.max(0,1-(lt-0.75)/0.5)})`);if(lt<0.95)shakeNow(0.1);}
+  frame([figLily],{yaw:0,pitch:0.08,zoom:lerp(1.25,1.02,ease(lt/2))});});
+// 43 "Big brother, please help me."
+shot(T[43],(t,lt)=>{use('forest');DUSK(CX,CZ+84,25);P(figLily,CX,CZ+84,0,{face:'snoweyes',talk:speaking(t,T[43],T[44]),pose:{headZ:0.08*Math.sin(lt*2),reach:0.35}});
+  frame([figLily],{yaw:lerp(0.25,0.05,lt/1.7),pitch:0.08,zoom:1.05});});
+// 44 "That's not me inside our house."
+shot(T[44],(t,lt)=>{use('forest');DUSK(CX,CZ+86,25);P(figLily,CX,CZ+84,0,{face:'snoweyes',talk:speaking(t,T[44],T[45]),pose:{headZ:-0.08}});P(me,CX-0.4,CZ+88.2,Math.PI,{face:'scared'});
+  frame([figLily,me],{yaw:-1.1,pitch:0.15,zoom:1.06});});
 // 45 we ran back to town
-shot(T[45],(t,lt)=>{use('forest');DUSK(CX,CZ+150);tracks(TR_FOREST);const z=CZ+140+lt*4.2;
-  P(me,CX-2.5,z,0,{pose:{run:t*13}});P(noah,CX+2.5,z-0.6,0,{pose:{run:t*13+1.4}});setFace(me,'scared');setFace(noah,'scared');
-  camAt(V(CX+0.6,4.0,z+9.5),V(CX,3.4,z),50);});
+shot(T[45],(t,lt)=>{use('forest');DUSK(CX,CZ+150);tracks(TR_FOREST);go(me,[[CX-2.5,CZ+140],[CX-2.5,CZ+148]],0,1.83,lt,{run:true,linear:true,face:'scared'});go(noah,[[CX+2.5,CZ+139.4],[CX+2.5,CZ+147.4]],0,1.83,lt,{run:true,linear:true,face:'scared'});
+  frame([me,noah],{yaw:0.25,pitch:0.15,zoom:1.15});});
 // 46 my mom opened the front door
 shot(T[46],(t,lt)=>{use('door');NIGHT(DX,0);const a=lerp(0,1.55,ease((lt-0.4)/1.1));setBigDoor(a);
-  const mz=lerp(-5.6,-1.7,ease((lt-1.5)/1.0));P(mom,DX-1.2,mz,0,{pose:{walk:lt>1.5&&lt<2.5?t*7:0}});setFace(mom,'smile');P(me,DX+0.3,4.3,Math.PI,{pose:{}});setFace(me,'worried');P(noah,DX+5.5,7.8,Math.PI+0.5,{pose:{}});
-  const k=ease(lt/2.8);camAt(V(lerp(DX+5.4,DX+4.6,k),5.6,lerp(12.5,11.5,k)),V(DX-0.6,3.8,-2),46);});
+  go(mom,[[DX-1.2,-5.6],[DX-1.2,-1.7]],1.5,2.5,lt,{face:'smile'});mom.visible=lt>1.9;P(me,DX+2.6,4.3,Math.PI-0.2,{face:'worried'});P(noah,DX+5.5,7.8,Math.PI+0.5,{face:'worried'});
+  frame([me,noah,mom],{yaw:0.05,pitch:0.16,zoom:1.06});});
 // 47 behind her stood my sister
-shot(T[47],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(mom,DX-1.2,-1.7,0,{pose:{}});setFace(mom,'smile');P(lilyPJ,DX+0.6,-7.0,Math.PI,{pose:{}});
-  const k=ease(lt/2);camAt(V(DX+2.6,4.6,lerp(5.6,4.6,k)),V(DX+0.6,3.9,-7.0),lerp(34,28,k));});
+shot(T[47],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(mom,DX-1.2,-1.7,0,{face:'smile'});P(lilyPJ,DX+1.6,-7.0,Math.PI,{face:'smile'});
+  frame([mom,lilyPJ],{yaw:-0.05,pitch:0.12,zoom:1.05});});
 // 48 she turned around and smiled
-shot(T[48],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);
-  const r=lerp(Math.PI,0,ease((lt-0.2)/0.9));P(lilyPJ,DX+0.6,-7.0,r,{pose:{}});setFace(lilyPJ,'lilycreep');
-  camAt(V(DX+1.6,4.3,-1.0),V(DX+0.6,4.1,-7.0),30);});
+shot(T[48],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);const r=lerp(Math.PI,0,ease((lt-0.2)/0.9));P(lilyPJ,DX+1.6,-7.0,r,{face:lt>0.8?'lilycreep':'smile'});if(lt>1.1&&lt<1.3)shakeNow(0.06);
+  frame([lilyPJ],{yaw:0,pitch:0.1,zoom:lerp(1.2,1.05,ease(lt/2.2))});});
 // 49 snow fell from her cheek
-shot(T[49],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(lilyPJ,DX+0.6,-7.0,0,{pose:{}});faceMap(lilyPJ,lilyCrack);
-  crumbs.visible=true;crumbs.children.forEach((m,i)=>{const ph=((lt*0.9+i*0.13)%1);m.position.set(DX+0.6+0.3+0.08*Math.sin(i*7),4.15-ph*3.4,-7.0+0.52+0.05*Math.cos(i*3));});
-  const k=ease(lt/2.9);camAt(V(DX+lerp(1.8,1.3,k),4.3,lerp(-2.6,-3.6,k)),V(DX+0.72,4.0,-7.0),lerp(32,26,k));});
+shot(T[49],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(lilyPJ,DX+1.6,-7.0,0,{face:'lilycrack'});
+  crumbs.visible=true;crumbs.children.forEach((m,i)=>{const ph=((lt*0.9+i*0.13)%1);m.position.set(DX+1.6+0.3+0.08*Math.sin(i*7),4.15-ph*3.4,-7.0+0.52+0.05*Math.cos(i*3));});
+  frame([lilyPJ],{yaw:lerp(-0.15,0.05,lt/2.9),pitch:0.08,zoom:lerp(1.12,1.02,ease(lt/2.9))});});
 // 50 "Welcome home, big brother."
-shot(T[50],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(lilyPJ,DX+0.6,-7.0,0,{pose:{}});faceMap(lilyPJ,lilyCrack);lilyPJ.userData.head.rotation.z=0.12*ease(lt/1.2);
-  const k=ease(lt/1.5);camAt(V(DX+0.6,4.3,lerp(-3.0,-3.6,k)),V(DX+0.6,4.2,-7),30);});
+shot(T[50],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(lilyPJ,DX+1.6,-7.0,0,{face:'lilycrack',talk:speaking(t,T[50],T[51]),pose:{headZ:0.12*ease(lt/1.2)}});
+  frame([lilyPJ],{yaw:-0.1,pitch:0.06,zoom:1.03});});
 // 51 "I've been waiting for you."
-shot(T[51],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(lilyPJ,DX+0.6,-7.0,0,{pose:{}});faceMap(lilyPJ,lilyCrackEyes);lilyPJ.userData.head.rotation.z=0.12;
-  const k=ease(lt/1.25);camAt(V(DX+0.6,4.28,lerp(-3.6,-4.2,k)),V(DX+0.6,4.22,-7),28);
+shot(T[51],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(lilyPJ,DX+1.6,-7.0,0,{face:'lilycrackeyes',talk:speaking(t,T[51],149),pose:{headZ:0.12}});
+  if(lt<0.2)shakeNow(0.08);frame([lilyPJ],{yaw:0,pitch:0.06,zoom:lerp(1.06,1.0,ease(lt/1.25))});
   if(t>148.95){$('black').style.opacity=1;$('end').style.opacity=clamp((t-149.05)/0.2);}});
-const FBLANK=faceTex('snowblank',0xf4f8ff),FEYES=faceTex('snoweyes',0xf4f8ff),FTALK=faceTex('snowtalk',0xf4f8ff);
 
 // ======================= frame =======================
 function use(name){for(const k in SETS)SETS[k].visible=k===name;ACTIVE=SETS[name];}
-const props=[shovel,plow,snowPile,pkg,dog,leash,bear,bear2,frame,clothes,toyCar,chunks,crumbs,army,streetCrowd,trackMesh];
+const props=[shovel,plow,snowPile,pkg,dog,leash,bear,bear2,photo,clothes,toyCar,chunks,crumbs,army,streetCrowd,trackMesh];
 const people=[me,lily,lilyPJ,dad,mom,grandma,mayor,noah,...towns,...figs,figLily],snowmen=[...sm,ourSM];
-const OUTDOOR={town:1,square:1,door:1,forest:1};
+const HEROES=[...people,...snowmen,giant,dog];
+let OCC={blocked:[]};const NOOCC=new Set();
+const shown=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};
 fitCrowd();
 window.renderAt=function(t,dry=false){
-  REG=[];ALLOW=new Set();EXTRA=[];
-  people.forEach(c=>{c.visible=false;c.rotation.set(0,0,0);c.userData.head.rotation.set(0,0,0);});snowmen.forEach(s=>{s.visible=false;s.scale.setScalar(1);s.userData.scale=1;s.userData.smile.visible=false;s.userData.teeth.visible=false;});
+  restoreOccluders();NOOCC.clear();REG=[];ALLOW=new Set();EXTRA=[];NOW=t;SHAKE=0;
+  people.forEach(c=>{c.visible=false;c.rotation.set(0,0,0);c.userData.head.rotation.set(0,0,0);});snowmen.forEach(s=>{s.visible=false;s.scale.setScalar(1);s.userData.scale=1;s.userData.smile.visible=false;s.userData.teeth.visible=false;s.rotation.set(0,0,0);});
   props.forEach(p=>p.visible=false);trackMesh.count=0;
   $('top').textContent='';$('flash').style.background='none';$('black').style.opacity=0;$('end').style.opacity=0;
-  setFace(me,'worried');setFace(noah,'smile');setFace(lily,'happy');setFace(lilyPJ,'sleep');setFace(dad,'serious');setFace(towns[3],'smile');
   bigDoor.rotation.y=0;
-  let i=SHOTS.length-1;while(i>0&&t<SHOTS[i].t0)i--;const sh=SHOTS[i];sh.fn(t,t-sh.t0);
+  let i=SHOTS.length-1;while(i>0&&t<SHOTS[i].t0)i--;const sh=SHOTS[i];giant.visible=[29,30,31].includes(SENT_OF(i));sh.fn(t,t-sh.t0);
+  if(SHAKE>0){cam.position.x+=Math.sin(t*61)*SHAKE;cam.position.y+=Math.sin(t*47+1)*SHAKE;}
+  cam.updateMatrixWorld(true);
+  OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:ACTIVE.name==='lily'});
   const nm=ACTIVE.name;const c=cam.position;
   const ctr=nm==='bed'||nm==='lily'?V(c.x,c.y,-37):nm==='door'?V(DX,c.y,37):c;
   snowfall(t,true,nm==='forest'?1.6:2.0,ctr);
@@ -707,8 +729,11 @@ window.renderAt=function(t,dry=false){
   if(dry)return true;
   caption(t);composer.render();return true;
 };
+// characters that are on screen but not fully inside the frame
+const SENT_OF=i=>{const t0=SHOTS[i].t0;let k=0;for(let j=0;j<T.length;j++)if(T[j]<=t0+1e-6)k=j;return k;};
+window.__cut=()=>{const out=OCC.blocked.map(n=>'BLOCKED '+n);for(const c of HEROES){if(!shown(c))continue;const b=bodyBox(c);if(b.isEmpty())continue;if(boxOnScreen(cam,b,0)==='cut')out.push('CUT '+c.name);}return out;};
+window.__occ=()=>OCC;
+window.__dbgcam=()=>({cam:cam.position.toArray(),hidden:OCC.hidden,blocked:OCC.blocked,shot:window.__shot});
 window.__nshots=()=>SHOTS.map(s=>s.t0);
-window.__probe=(t)=>{window.renderAt(t,true);scene.updateMatrixWorld(true);cam.updateMatrixWorld(true);const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(0,0),cam);const hits=rc.intersectObjects(scene.children,true).filter(h=>h.object.visible).slice(0,5);
-  const vis=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};return JSON.stringify({cam:cam.position.toArray().map(v=>+v.toFixed(2)),hits:hits.filter(h=>vis(h.object)).map(h=>[h.object.type,h.object.geometry.type,+h.distance.toFixed(2),h.object.parent&&h.object.parent.name])});};
 document.fonts.load('150px Lilita').then(()=>{window.__ready=true;});
 </script></body></html>

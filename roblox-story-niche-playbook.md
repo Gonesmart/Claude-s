@@ -61,6 +61,16 @@ Caption: `In this town, nobody answers the doorbell after midnight 🔔 Part 1 #
 5. **Check:** the first 3 seconds must show danger or a strange image, and the last second must leave a question.
 6. **Post:** 30s test, vertical, with the caption above. Judge it on watch-through percentage and shares, not likes.
 
+### Quality checklist (applies to every video)
+- Every character is fully in frame, head to feet, in every shot.
+- No character walks through objects or other characters, and nothing in the foreground hides them.
+- Every character has hair, arms sit flush at the shoulder, and legs only move when the character travels.
+- Faces change with the story (scared, shocked, creepy smile) and speaking characters move their mouths.
+- The camera moves in every shot, with a zoom punch and red caption on key words and a shake on scares.
+- Voice pitched up 2 semitones; your own music under it; only real recorded sound effects.
+
+The full rules and the automated checks are in `CLAUDE.md`.
+
 ## 7. Test plan
 Post 3 variants of the same format on one account over a week. Change one thing each time, for example the hook line or the length (30s vs 60s vs 2 min). Keep the one with the best watch-through and shares, then do a Part 2.
 

@@ -8,7 +8,7 @@ async function open(){
  await p.route('http://local/**',r=>{const u=new URL(r.request().url());let f=u.pathname.startsWith('/three/')?path.join(D,'node_modules',u.pathname):u.pathname.startsWith('/font/')?path.join(D,'node_modules/@fontsource/lilita-one/files',u.pathname.slice(6)):path.join(D,u.pathname);
    r.fulfill({body:fs.readFileSync(f),contentType:f.endsWith('.js')?'text/javascript':f.endsWith('.woff2')?'font/woff2':'text/html'});});
  await p.addInitScript(`window.__WORDS__=${fs.readFileSync(SN+'/wordlist.json','utf8')};window.__SENT__=${fs.readFileSync(SN+'/sentences.json','utf8')};window.__AO__=${process.env.AO!=='0'};`);
- await p.goto('http://local/'+(process.env.SCENE||'scene3.html'));await p.waitForFunction('window.__ready===true',null,{timeout:120000});
+ await p.goto('http://local/'+(process.env.SCENE||'scene4.html'));await p.waitForFunction('window.__ready===true',null,{timeout:120000});
  return [b,p];}
 module.exports={open,FPS,DUR};
 if(require.main===module)(async()=>{
