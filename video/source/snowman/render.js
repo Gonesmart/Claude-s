@@ -9,6 +9,7 @@ async function open(){
    r.fulfill({body:fs.readFileSync(f),contentType:f.endsWith('.js')?'text/javascript':f.endsWith('.woff2')?'font/woff2':'text/html'});});
  await p.addInitScript(`window.__WORDS__=${fs.readFileSync(SN+'/wordlist.json','utf8')};window.__SENT__=${fs.readFileSync(SN+'/sentences.json','utf8')};window.__AO__=${process.env.AO!=='0'};`);
  await p.goto('http://local/'+(process.env.SCENE||'scene4.html'));await p.waitForFunction('window.__ready===true',null,{timeout:120000});
+ if(process.env.NOPLAN!=='1'){const t0=Date.now();const n=await p.evaluate(()=>window.__prepare());if(process.env.VERBOSE)console.log('plan ready',JSON.stringify(n),(Date.now()-t0)/1000+'s');}
  return [b,p];}
 module.exports={open,FPS,DUR};
 if(require.main===module)(async()=>{

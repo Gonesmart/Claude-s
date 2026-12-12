@@ -256,10 +256,10 @@ export function boxOnScreen(cam,b,pad=0){cam.updateMatrixWorld(true);let inside=
   return 'cut';}
 // Place the camera so that every target is fully in frame.
 // yaw/pitch: direction from the subject to the camera; zoom>=1 backs off from the tightest fit; aim shifts the look point (world units).
-export function fitCam(cam,targets,{yaw=0,pitch=0.12,fov=50,zoom=1.2,pad=0.06,aim=[0,0,0],minDist=3,lookY=0}={}){
+export function fitCam(cam,targets,{yaw=0,pitch=0.12,fov=50,zoom=1.2,pad=0.06,aim=[0,0,0],minDist=3,lookY=0,center=null}={}){
   cam.fov=fov;cam.updateProjectionMatrix();
   const boxes=targets.map(t=>t.isBox3?t:bodyBox(t)).filter(b=>!b.isEmpty());if(!boxes.length)return;const all=new THREE.Box3();boxes.forEach(b=>all.union(b));
-  const c=all.getCenter(new THREE.Vector3()).add(new THREE.Vector3(...aim));c.y+=lookY;
+  const c=center?center.clone():all.getCenter(new THREE.Vector3()).add(new THREE.Vector3(...aim));if(!center)c.y+=lookY;
   const d=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   const ok=(dist)=>{cam.position.copy(c).addScaledVector(d,dist);cam.lookAt(c);cam.updateMatrixWorld(true);return boxes.every(b=>boxOnScreen(cam,b,pad)==='in');};
   let lo=minDist,hi=600;if(ok(lo)){hi=lo;}else{for(let i=0;i<28;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m;}}
@@ -272,10 +272,12 @@ export function fitCam(cam,targets,{yaw=0,pitch=0.12,fov=50,zoom=1.2,pad=0.06,ai
 const _occHidden=[];const _ray=new THREE.Raycaster();const _bb=new THREE.Box3();const _sz=new THREE.Vector3();
 export function restoreOccluders(){while(_occHidden.length)_occHidden.pop().visible=true;}
 function _small(o,lim){_bb.setFromObject(o);_bb.getSize(_sz);return Math.max(_sz.x,_sz.y,_sz.z)<lim;}
-export function clearOccluders(cam,set,heroes,o={}){
+export let lastHidden=[];
+export function clearOccluders(cam,set,heroes,o={}){const _n0=_occHidden.length;const res=_clearOcc(cam,set,heroes,o);lastHidden=_occHidden.slice(_n0);if(o.dry){while(_occHidden.length>_n0)_occHidden.pop().visible=true;}return res;}
+function _clearOcc(cam,set,heroes,o={}){
   const lim=o.limit??12;const blocked=[],hidden=[];if(!set)return {blocked,hidden};
   const heroSet=new Set();heroes.forEach(h=>h.traverse(m=>heroSet.add(m)));
-  const cands=[];set.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&m.visible&&!heroSet.has(m)&&m!==set.ground&&!m.userData.noOcc){
+  const cands=[];set.traverseVisible(m=>{if(m.isMesh&&!m.isInstancedMesh&&m.visible&&!heroSet.has(m)&&m!==set.ground&&!m.userData.noOcc){
     _bb.setFromObject(m);_bb.getSize(_sz);if(_sz.y<0.5&&Math.max(_sz.x,_sz.z)>15)return;cands.push(m);}});
   const cp=cam.position;
   for(const h of heroes){const b=bodyBox(h);if(b.isEmpty()||boxOnScreen(cam,b,0)==='out')continue;
@@ -291,8 +293,10 @@ export function clearOccluders(cam,set,heroes,o={}){
         if(tgt){tgt.visible=false;_occHidden.push(tgt);any=true;hidden.push(h.name+'>'+(tgt.name||tgt.type));}else{_bb.setFromObject(m);_bb.getSize(_sz);blocked.push(h.name+'<'+(m.name||top.name||'big')+'['+_sz.toArray().map(v=>v.toFixed(1))+' top '+(()=>{_bb.setFromObject(top);_bb.getSize(_sz);return _sz.toArray().map(v=>v.toFixed(1))})()+']');}}
       if(!any)break;}}
   // small scenery right in front of the lens (a lamp post filling a frame edge): hide it too
-  if(o.near!==0){const near=o.near??7;const seen=new Set();for(const m of cands){if(!m.visible)continue;let top=m;while(top.parent&&top.parent!==set)top=top.parent;if(seen.has(top))continue;seen.add(top);
-    if(!(o.nearNames??['lamp']).includes(top.name))continue;_bb.setFromObject(top);if(_bb.distanceToPoint(cp)>near)continue;if(boxOnScreen(cam,_bb.clone(),0)==='out')continue;
+  const heroRects=heroes.map(h=>{const b=bodyBox(h);return b.isEmpty()?null:_scr(cam,b);}).filter(Boolean);
+  if(o.near!==0){const near=o.near??14;const seen=new Set();for(const m of cands){if(!m.visible)continue;let top=m;while(top.parent&&top.parent!==set)top=top.parent;if(seen.has(top))continue;seen.add(top);
+    if(!(o.nearNames??['lamp']).includes(top.name))continue;_bb.setFromObject(top);if(boxOnScreen(cam,_bb.clone(),0)==='out')continue;const lr=_scr(cam,_bb);
+    if(!(_bb.distanceToPoint(cp)<near||lr.h>0.45||heroRects.some(r=>!(lr.x1<r.x0||lr.x0>r.x1||lr.y1<r.y0||lr.y0>r.y1))))continue;
     top.visible=false;_occHidden.push(top);hidden.push('near>'+(top.name||top.type));}}
   // another hero standing in front of a hero's body centre: report (the camera has to move)
   for(const h of heroes){const b=bodyBox(h);if(b.isEmpty()||boxOnScreen(cam,b,0)==='out')continue;const c=b.getCenter(new THREE.Vector3());
@@ -300,4 +304,6 @@ export function clearOccluders(cam,set,heroes,o={}){
     const d=c.clone().sub(cp);const L=d.length();_ray.set(cp,d.normalize());_ray.far=L-0.2;const hit=_ray.intersectObjects(others,false)[0];
     if(hit){let o2=hit.object;while(o2.parent&&!heroes.includes(o2))o2=o2.parent;blocked.push(h.name+' behind '+o2.name);}}
   return {blocked:[...new Set(blocked)],hidden};}
+function _scr(cam,b){let x0=1,x1=-1,y0=1,y1=-1;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const v=new THREE.Vector3(x,y,z).project(cam);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y);}
+  x0=Math.max(x0,-1);x1=Math.min(x1,1);y0=Math.max(y0,-1);y1=Math.min(y1,1);return {x0,x1,y0,y1,h:Math.max(0,(y1-y0)/2)};}
 function shownIn(o){while(o){if(!o.visible)return false;o=o.parent;}return true;}

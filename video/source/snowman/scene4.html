@@ -448,7 +448,7 @@ const leash=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1,6),MC(0x222222
 function rope(m,a,b){const d=b.clone().sub(a);m.position.copy(a).addScaledVector(d,0.5);m.scale.set(1,d.length(),1);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());m.visible=true;}
 // destroyed snowman chunks
 const chunks=new THREE.Group();scene.add(chunks);const CH=[];for(let i=0;i<26;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(RR(0.25,0.6),1),snowMat);m.castShadow=true;chunks.add(m);CH.push([RR(-1,1),RR(0.5,4.5),RR(-1,1),RR(-5,5),RR(2,7),RR(1,6)]);}
-function burst(x,y,z,dt,dirZ){chunks.visible=true;CH.forEach(([ox,oy,oz,vx,vy,vz],i)=>{const m=chunks.children[i];const tt=Math.min(dt,1.4);let px=x+ox+vx*tt,py=y+oy+vy*tt-4.9*tt*tt*2,pz=z+oz+dirZ*vz*tt;py=Math.max(py,y+0.25);m.position.set(px,py,pz);m.rotation.set(tt*vx,tt*vy,0);});}
+function burst(x,y,z,dt,dirZ,avoid=[]){chunks.visible=true;CH.forEach(([ox,oy,oz,vx,vy,vz],i)=>{const m=chunks.children[i];const tt=Math.min(dt,1.4);let px=x+ox+vx*tt,py=y+oy+vy*tt-4.9*tt*tt*2,pz=z+oz+dirZ*vz*tt;py=Math.max(py,y+0.25);for(const [ax,az,ar] of avoid){const dx=px-ax,dz=pz-az,d=Math.hypot(dx,dz);if(d<ar){const k=d>1e-3?ar/d:1;px=ax+(d>1e-3?dx:ar)*(d>1e-3?k:1);pz=az+(d>1e-3?dz*k:0);}}m.position.set(px,py,pz);m.rotation.set(tt*vx,tt*vy,0);});}
 const snowPile=new THREE.Group();scene.add(snowPile);{for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(RR(0.4,0.8),1),snowMat);m.position.set(RR(-1.6,1.6),0.2,RR(-0.4,0.6));m.scale.y=0.5;m.castShadow=true;snowPile.add(m);}}
 // cheek snow crumbs (shot 49)
 const crumbs=new THREE.Group();scene.add(crumbs);for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(RR(0.03,0.07),0),snowMat);crumbs.add(m);}
@@ -472,9 +472,24 @@ const PUNCHES=CW.filter(w=>EMPH.has(w.w)).map(w=>w.s);
 function punchAt(t){let p=0;for(const s of PUNCHES){const d=t-s;if(d>=0&&d<0.7)p=Math.max(p,Math.exp(-d*5)*clamp(d/0.06));}return p;}
 let NOW=0,SHAKE=0;
 // frame: auto-framed camera that always keeps every target fully in frame
-function frame(targets,o={}){const z=o.zoom??1.2;const pz=1+(z-1)*(1-0.8*punchAt(NOW));
-  fitCam(cam,targets,{...o,zoom:pz});
-  if(o.drift!==false){const a=0.05;cam.position.x+=Math.sin(NOW*0.9)*a;cam.position.y+=Math.sin(NOW*1.3+1)*a;}}
+// ---- camera planning ----
+// PLAN.mode: 'raw' (no plan yet), 'c' (record target centres), 'd' (record the fit distance
+// around the smoothed centre), 'use' (final: smoothed centre + smoothed distance).
+// Smoothing removes the camera "breathing" that limb motion caused, and is computed per
+// shot so cuts stay cuts. Pitch is kept near eye level and the lens is kept long.
+const PLAN={mode:'raw',C:[],D:[],hide:[],adj:{}};const FI=()=>Math.round(NOW*30);
+const MAXPITCH=0.3,MAXFOV=42;
+function frame(targets,o={}){const z=o.zoom??1.2;const pz=1+(z-1)*(1-0.6*punchAt(NOW));
+  const aj=PLAN.adj[window.__shot]||[0,0];const pitch=Math.min(o.pitch??0.12,MAXPITCH)+aj[1],fov=Math.min(o.fov??38,MAXFOV)+aj[0],yaw=o.yaw??0;const i=FI();
+  const dir=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+  if(PLAN.mode==='raw'||PLAN.mode==='c'){const r=fitCam(cam,targets,{...o,pitch,fov,zoom:1});if(r)PLAN.C[i]=r.center.toArray();
+    if(PLAN.mode==='raw')fitCam(cam,targets,{...o,pitch,fov,zoom:pz});return;}
+  const C=V(...(PLAN.C[i]||[0,0,0]));
+  if(PLAN.mode==='d'){const r=fitCam(cam,targets,{...o,pitch,fov,zoom:1,center:C});if(r)PLAN.D[i]=r.dist;return;}
+  cam.fov=fov;cam.updateProjectionMatrix();const D=(PLAN.D[i]||10)*Math.max(1,pz);
+  cam.position.copy(C).addScaledVector(dir,D);
+  if(o.drift!==false){const a=0.03;cam.position.x+=Math.sin(NOW*0.9)*a;cam.position.y+=Math.sin(NOW*1.3+1)*a;}
+  cam.lookAt(C);}
 function shakeNow(amount){SHAKE=Math.max(SHAKE,amount);}
 // ======================= movement =======================
 function plen(pts){let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return L;}
@@ -567,8 +582,8 @@ shot(T[13],(t,lt)=>{use('town');DAY(0,-20);S(ourSM,PORCH[0],PORCH[1],0,{pose:{ar
   frame([ourSM],{yaw:0,pitch:0.06,zoom:lerp(1.35,1.02,ease(lt/3.2))});});
 // 14 dad destroyed it with a shovel
 shot(T[14],(t,lt)=>{use('town');DAY(0,-20);const hit=0.95;const y=PORCH[1];const tg=[dad];
-  if(lt<hit){S(ourSM,PORCH[0],y,0,{pose:{arms:0.9,smile:1}});tg.push(ourSM);}else{ourSM.visible=false;burst(PORCH[0],0.6,y,lt-hit,-1);if(lt<hit+0.3)shakeNow(0.2);}
-  P(dad,-1.6,y+3.0,Math.PI+0.35,{face:'angry'});shovel.visible=true;
+  if(lt<hit){S(ourSM,PORCH[0],y,0,{pose:{arms:0.9,smile:1}});tg.push(ourSM);}else{ourSM.visible=false;burst(PORCH[0],0.6,y,lt-hit,-1,[[dad.position.x,dad.position.z,1.7]]);if(lt<hit+0.3)shakeNow(0.2);}
+  P(dad,-1.6,y+3.0,Math.atan2(PORCH[0]+1.6,-3.0),{face:'angry'});shovel.visible=true;
   const s=clamp(lt/1.2);const a=s<0.6?lerp(-0.5,-3.0,ease(s/0.6)):lerp(-3.0,-1.0,ease((s-0.6)/0.4));dad.userData.armR.rotation.set(a,0,0);dad.userData.armL.rotation.set(a,0,0);
   frame(tg.concat(lt<hit?[]:[chunks]),{yaw:1.15,pitch:0.5,zoom:1.12,aim:[0,0,0]});});
 // 15 next morning it was back in the garden
@@ -586,20 +601,20 @@ shot(T[17],(t,lt)=>{use('bed');ROOM(BX);setCurtains(0);
   frame([me],{yaw:lerp(0.55,0.4,lt/4.2),pitch:0.62,zoom:lerp(1.6,1.35,ease(lt/4.2)),aim:[2.0,0,-1.0]});});
 // 18 I opened the curtains
 shot(T[18],(t,lt)=>{use('bed');ROOM(BX);const k=ease((lt-0.4)/1.1);setCurtains(k);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  P(me,BX+1.8,-4.55,Math.PI+0.3,{face:'worried',pose:{}});const u=me.userData;u.armR.rotation.set(-1.3,0,lerp(0,0.5,k));u.armL.rotation.set(-1.3,0,lerp(0,-0.5,k));
+  P(me,BX+1.3,-3.5,Math.PI+0.3,{face:'worried',pose:{}});const u=me.userData;u.armR.rotation.set(-1.3,0,lerp(0,0.5,k));u.armL.rotation.set(-1.3,0,lerp(0,-0.5,k));
   frame([me,ourSM],{yaw:-0.3,pitch:0.12,zoom:1.04});});
 // 19 it was our snowman
 shot(T[19],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);NOOCC.add(ourSM);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  P(me,BX+1.8,-4.55,Math.PI+0.3,{face:'scared',pose:{}});
+  P(me,BX+1.3,-3.5,Math.PI+0.3,{face:'scared',pose:{}});
   frame([me,ourSM],{yaw:-0.25,pitch:0.1,zoom:1.04});});
 // 20 holding something terrifying
 shot(T[20],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);NOOCC.add(ourSM);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  bear.visible=true;bear.position.set(BX-1.4,3.9,-7.1);bear.rotation.set(0,-0.2,0.15);P(me,BX+1.8,-4.55,Math.PI+0.3,{face:'scared',pose:{}});
+  bear.visible=true;bear.position.set(BX-1.4,3.9,-7.1);bear.rotation.set(0,-0.2,0.15);P(me,BX+1.3,-3.5,Math.PI+0.3,{face:'scared',pose:{}});
   if(lt>1.4){flash(`rgba(170,0,20,${0.3*Math.sin(clamp((lt-1.4)/0.6)*Math.PI)})`);shakeNow(0.06);}
   frame([me,ourSM],{yaw:0.05,pitch:0.08,zoom:lerp(1.12,1.01,ease(lt/2.1))});});
 // 21 my little sister's teddy bear
 shot(T[21],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);NOOCC.add(ourSM);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7,smile:1}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
-  bear.visible=true;bear.position.set(BX-1.4,3.9+0.08*Math.sin(lt*5),-7.1);bear.rotation.set(0,-0.2,0.15+0.1*Math.sin(lt*5));P(me,BX+1.8,-4.4,Math.PI+0.3,{face:'shocked',pose:{point:1}});
+  bear.visible=true;bear.position.set(BX-1.4,3.9+0.08*Math.sin(lt*5),-7.1);bear.rotation.set(0,-0.2,0.15+0.1*Math.sin(lt*5));P(me,BX+1.3,-3.4,Math.PI+0.3,{face:'shocked',pose:{point:1}});
   frame([me,ourSM],{yaw:-0.2,pitch:0.02,zoom:1.03});});
 // 22 I ran into her bedroom
 shot(T[22],(t,lt)=>{use('lily');ROOM(LX);go(me,[[LX-14,-0.2],[LX+0.6,-0.2]],0,1.7,lt,{run:true,face:'scared'});
@@ -630,7 +645,7 @@ shot(T[28],(t,lt)=>{use('forest');DUSK(CX,CZ+130);tracks(TR_FOREST);
   go(me,[[CX-2.5,CZ+116],[CX-2.5,CZ+109]],0,3.4,lt,{face:lt>3.4?'scared':'worried'});go(noah,[[CX+2.5,CZ+116.4],[CX+2.5,CZ+109.4]],0,3.4,lt,{face:lt>3.4?'shocked':'worried'});
   if(lt<2.3)frame([me,noah],{yaw:0.25,pitch:0.2,zoom:1.2});else frame([me,noah],{yaw:Math.PI-0.3,pitch:0.15,zoom:lerp(1.3,1.08,ease((lt-2.3)/2.4))});});
 // 29 thousands of snowmen
-shot(T[29],(t,lt)=>{use('forest');DUSK(CX,CZ,170);shakeNow(lt<0.3?0.12:0);frame([giant],{yaw:lerp(0.5,0.3,lt/1.5),pitch:lerp(0.32,0.26,lt/1.5),zoom:lerp(2.6,2.3,ease(lt/1.5)),fov:52});});
+shot(T[29],(t,lt)=>{use('forest');DUSK(CX,CZ,170);shakeNow(lt<0.3?0.12:0);frame([giant],{yaw:lerp(0.5,0.3,lt/1.5),pitch:0.28,zoom:lerp(1.8,1.55,ease(lt/1.5)),fov:42});});
 // 30 an enormous snowman taller than buildings
 shot(T[30],(t,lt)=>{use('forest');DUSK(CX,CZ+40,60);frame([giant],{yaw:lerp(-0.12,0.12,lt/4.7),pitch:lerp(0.02,0.12,lt/4.7),zoom:lerp(1.35,1.06,ease(lt/4.7)),fov:55});});
 // 31 they were bringing clothes, toys and photos
@@ -654,11 +669,17 @@ shot(T[35],(t,lt)=>{use('forest');DUSK(CX,CZ+74,30);placeFigs();figs.forEach((f,
   [2,3].forEach((fi,k)=>{S(sm[k],CX+FIGX[fi],CZ+71.4,0,{pose:{carry:1,head:0.2*Math.sin(t*3+k)}});sm[k].userData.armL.rotation.z+=0.2*Math.sin(t*9+k);});
   frame([figs[2],figs[3],sm[0],sm[1]],{yaw:lerp(0.75,0.6,lt/3),pitch:0.3,zoom:1.08});});
 // 36 they looked exactly like people from our town
-shot(T[36],(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();const half=lt<1.72;figs.forEach((f,i)=>{if(half?i>2:i<3)f.visible=false;});
-  frame(half?figs.slice(0,3):figs.slice(3),{yaw:half?lerp(0.25,0.05,lt/1.7):lerp(-0.05,-0.25,(lt-1.72)/1.7),pitch:0.2,zoom:1.08});});
+shot(T[36],(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();figs.forEach((f,i)=>{if(i>2)f.visible=false;});
+  frame(figs.slice(0,3),{yaw:lerp(0.25,0.05,lt/1.7),pitch:0.2,zoom:1.08});});
+shot(T[36]+1.72,(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();figs.forEach((f,i)=>{if(i<3)f.visible=false;});
+  frame(figs.slice(3),{yaw:lerp(-0.05,-0.25,lt/1.7),pitch:0.2,zoom:1.08});});
 // 37 our neighbors, teachers, even the mayor
-shot(T[37],(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();const idx=lt<1.2?2:lt<2.4?1:3;figs.forEach((f,i)=>{if(i!==idx)f.visible=false;});
-  const k=ease((lt%1.2)/1.2);frame([figs[idx]],{yaw:0.15-0.3*k,pitch:0.12,zoom:lerp(1.25,1.06,k)});});
+shot(T[37]+0,(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();figs.forEach((f,i)=>{if(i!==2)f.visible=false;});
+  const k=ease(lt/1.2);frame([figs[2]],{yaw:0.15-0.3*k,pitch:0.12,zoom:lerp(1.25,1.06,k)});});
+shot(T[37]+1.2,(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();figs.forEach((f,i)=>{if(i!==1)f.visible=false;});
+  const k=ease(lt/1.2);frame([figs[1]],{yaw:0.15-0.3*k,pitch:0.12,zoom:lerp(1.25,1.06,k)});});
+shot(T[37]+2.4,(t,lt)=>{use('forest');DUSK(CX,CZ+76,30);placeFigs();figs.forEach((f,i)=>{if(i!==3)f.visible=false;});
+  const k=ease(lt/1.2);frame([figs[3]],{yaw:0.15-0.3*k,pitch:0.12,zoom:lerp(1.25,1.06,k)});});
 // 38 then I saw someone else
 shot(T[38],(t,lt)=>{use('forest');DUSK(CX,CZ+90,25);P(me,CX-0.5,CZ+92,Math.PI,{face:'shocked',pose:{headX:lt>0.6?-0.1:0}});if(lt>0.6&&lt<0.8)shakeNow(0.08);
   frame([me],{yaw:Math.PI-0.85,pitch:0.1,zoom:lerp(1.3,1.08,ease(lt/2))});});
@@ -684,7 +705,7 @@ shot(T[45],(t,lt)=>{use('forest');DUSK(CX,CZ+150);tracks(TR_FOREST);go(me,[[CX-2
   frame([me,noah],{yaw:0.25,pitch:0.15,zoom:1.15});});
 // 46 my mom opened the front door
 shot(T[46],(t,lt)=>{use('door');NIGHT(DX,0);const a=lerp(0,1.55,ease((lt-0.4)/1.1));setBigDoor(a);
-  go(mom,[[DX-1.2,-5.6],[DX-1.2,-1.7]],1.5,2.5,lt,{face:'smile'});mom.visible=lt>1.9;P(me,DX+2.6,4.3,Math.PI-0.2,{face:'worried'});P(noah,DX+5.5,7.8,Math.PI+0.5,{face:'worried'});
+  go(mom,[[DX-1.2,-5.6],[DX-1.2,-1.7]],1.5,2.5,lt,{face:'smile'});mom.visible=lt>0.4;if(lt<2.0)NOOCC.add(mom);P(me,DX+2.6,4.3,Math.PI-0.2,{face:'worried'});P(noah,DX+5.5,7.8,Math.PI+0.5,{face:'worried'});
   frame([me,noah,mom],{yaw:0.05,pitch:0.16,zoom:1.06});});
 // 47 behind her stood my sister
 shot(T[47],(t,lt)=>{use('door');NIGHT(DX,0);setBigDoor(1.55);P(mom,DX-1.2,-1.7,0,{face:'smile'});P(lilyPJ,DX+1.6,-7.0,Math.PI,{face:'smile'});
@@ -709,19 +730,20 @@ function use(name){for(const k in SETS)SETS[k].visible=k===name;ACTIVE=SETS[name
 const props=[shovel,plow,snowPile,pkg,dog,leash,bear,bear2,photo,clothes,toyCar,chunks,crumbs,army,streetCrowd,trackMesh];
 const people=[me,lily,lilyPJ,dad,mom,grandma,mayor,noah,...towns,...figs,figLily],snowmen=[...sm,ourSM];
 const HEROES=[...people,...snowmen,giant,dog];
-let OCC={blocked:[]};const NOOCC=new Set();
+let OCC={blocked:[]};const HID=[];const NOOCC=new Set();
 const shown=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};
 fitCrowd();
 window.renderAt=function(t,dry=false){
-  restoreOccluders();NOOCC.clear();REG=[];ALLOW=new Set();EXTRA=[];NOW=t;SHAKE=0;
+  restoreOccluders();while(HID.length)HID.pop().visible=true;NOOCC.clear();REG=[];ALLOW=new Set();EXTRA=[];NOW=t;SHAKE=0;
   people.forEach(c=>{c.visible=false;c.rotation.set(0,0,0);c.userData.head.rotation.set(0,0,0);});snowmen.forEach(s=>{s.visible=false;s.scale.setScalar(1);s.userData.scale=1;s.userData.smile.visible=false;s.userData.teeth.visible=false;s.rotation.set(0,0,0);});
   props.forEach(p=>p.visible=false);trackMesh.count=0;
   $('top').textContent='';$('flash').style.background='none';$('black').style.opacity=0;$('end').style.opacity=0;
   bigDoor.rotation.y=0;
-  let i=SHOTS.length-1;while(i>0&&t<SHOTS[i].t0)i--;const sh=SHOTS[i];giant.visible=[29,30,31].includes(SENT_OF(i));sh.fn(t,t-sh.t0);
-  if(SHAKE>0){cam.position.x+=Math.sin(t*61)*SHAKE;cam.position.y+=Math.sin(t*47+1)*SHAKE;}
+  let i=SHOTS.length-1;while(i>0&&t<SHOTS[i].t0)i--;const sh=SHOTS[i];giant.visible=[29,30,31].includes(SENT_OF(i));window.__shot=i;sh.fn(t,t-sh.t0);
+  if(SHAKE>0){const k=0.55*SHAKE;cam.position.x+=Math.sin(t*61)*k;cam.position.y+=Math.sin(t*47+1)*k;}
   cam.updateMatrixWorld(true);
-  OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:ACTIVE.name==='lily'});
+  if(PLAN.mode==='use'){(PLAN.hide[FI()]||[]).forEach(o=>{o.visible=false;HID.push(o);});OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:ACTIVE.name==='lily',dry:true});}
+  else OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:ACTIVE.name==='lily'});
   const nm=ACTIVE.name;const c=cam.position;
   const ctr=nm==='bed'||nm==='lily'?V(c.x,c.y,-37):nm==='door'?V(DX,c.y,37):c;
   snowfall(t,true,nm==='forest'?1.6:2.0,ctr);
@@ -734,6 +756,37 @@ const SENT_OF=i=>{const t0=SHOTS[i].t0;let k=0;for(let j=0;j<T.length;j++)if(T[j
 window.__cut=()=>{const out=OCC.blocked.map(n=>'BLOCKED '+n);for(const c of HEROES){if(!shown(c))continue;const b=bodyBox(c);if(b.isEmpty())continue;if(boxOnScreen(cam,b,0)==='cut')out.push('CUT '+c.name);}return out;};
 window.__occ=()=>OCC;
 window.__dbgcam=()=>({cam:cam.position.toArray(),hidden:OCC.hidden,blocked:OCC.blocked,shot:window.__shot});
+window.__prepare=function(){const N=Math.round(30*149.6);
+  const shotOf=new Array(N);PLAN.mode='raw';
+  for(let i=0;i<N;i++){window.renderAt(i/30,true);shotOf[i]=window.__shot;}
+  const groups={};for(let i=0;i<N;i++)(groups[shotOf[i]]=groups[shotOf[i]]||[]).push(i);
+  const win=(ids,arr,w,fn)=>{const out={};ids.forEach((i,k)=>{const v=ids.slice(Math.max(0,k-w),k+w+1).map(j=>arr[j]).filter(x=>x!==undefined);out[i]=v.length?fn(v):undefined;});return out;};
+  const avg3=v=>[0,1,2].map(a=>v.reduce((s,x)=>s+x[a],0)/v.length);
+  const CANDS=[[0,0],[6,0],[0,0.1],[10,0.08],[14,0.16],[18,0.24],[24,0.32]];
+  const report={};
+  for(const g in groups){const ids=groups[g];let best=null;
+    for(const [df,dp] of CANDS){PLAN.adj[g]=[df,dp];
+      PLAN.mode='c';ids.forEach(i=>window.renderAt(i/30,true));Object.assign(PLAN.C,win(ids,PLAN.C,12,avg3));
+      PLAN.mode='d';ids.forEach(i=>window.renderAt(i/30,true));const m=win(ids,PLAN.D,15,v=>Math.max(...v));Object.assign(PLAN.D,win(ids,m,15,v=>v.reduce((x,y)=>x+y,0)/v.length));
+      PLAN.mode='use';let bad=0;ids.forEach(i=>{window.renderAt(i/30,true);bad+=window.__collide().filter(x=>/CAMERA/.test(x)).length+window.__cut().length;});
+      if(!best||bad<best.bad)best={bad,df,dp,C:ids.map(i=>PLAN.C[i]),D:ids.map(i=>PLAN.D[i])};if(bad===0)break;}
+    PLAN.adj[g]=[best.df,best.dp];ids.forEach((i,k)=>{PLAN.C[i]=best.C[k];PLAN.D[i]=best.D[k];});report[g]=[best.df,best.dp,best.bad];}
+  // objects in the way: decided once per shot, hidden for the whole shot (no flicker)
+  PLAN.mode='use';const per={};for(let i=0;i<N;i++){window.renderAt(i/30,true);const g=shotOf[i];(per[g]=per[g]||new Set());window.__hiddenNow().forEach(o=>per[g].add(o));}
+  for(let i=0;i<N;i++)PLAN.hide[i]=[...per[shotOf[i]]];
+  return report;};
+// ---- deep scan: which heroes are on screen, and real mesh overlaps with scenery ----
+const _sb=new THREE.Box3(),_hb=new THREE.Box3(),_v=new THREE.Vector3();
+function shrink(b,k){b.getSize(_v);b.min.addScaledVector(_v,k/2);b.max.addScaledVector(_v,-k/2);return b;}
+window.__scan=()=>{const vis=HEROES.filter(c=>shown(c)&&boxOnScreen(cam,bodyBox(c),0)!=='out').map(c=>c.name);const hits=[];
+  const scen=[];ACTIVE.traverseVisible(m=>{if(!m.isMesh||m.isInstancedMesh||m.isPoints)return;let p=m;while(p){if(HEROES.includes(p))return;p=p.parent;}
+    _sb.setFromObject(m);_sb.getSize(_v);if(_v.y<0.35&&Math.max(_v.x,_v.z)>12)return;scen.push([m,_sb.clone()]);});
+  for(const c of HEROES){if(!shown(c)||NOOCC.has(c))continue;const parts=[];c.traverseVisible(m=>{if(m.isMesh&&!m.userData.noFrame)parts.push(shrink(new THREE.Box3().setFromObject(m),0.2));});
+    for(const [m,b] of scen){const bs=shrink(b.clone(),0.15);if(parts.some(p=>p.intersectsBox(bs))){let top=m;while(top.parent&&top.parent!==ACTIVE)top=top.parent;hits.push(c.name+' ~ '+(m.name||top.name||'mesh')+'@'+m.getWorldPosition(new THREE.Vector3()).toArray().map(x=>x.toFixed(1))+'/'+(m.parent&&m.parent.name)+' '+(()=>{b.getSize(_v);return _v.toArray().map(x=>x.toFixed(1)).join('x')})());}}}
+  return {vis,hits:[...new Set(hits)]};};
+window.__planHide=i=>(PLAN.hide[i]||[]).map(o=>o.name+':'+o.visible);
+window.__who=n=>{const c=HEROES.find(h=>h.name===n);const b=bodyBox(c);return {pos:c.position.toArray(),min:b.min.toArray(),max:b.max.toArray()};};
+window.__hiddenNow=()=>L.lastHidden;
 window.__nshots=()=>SHOTS.map(s=>s.t0);
 document.fonts.load('150px Lilita').then(()=>{window.__ready=true;});
 </script></body></html>
