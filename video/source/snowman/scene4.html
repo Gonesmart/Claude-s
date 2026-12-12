@@ -159,7 +159,7 @@ function pine(parent,x,z,s=1,y=0){const g=new THREE.Group();const tr=rb(0.7,2.2,
   [[2.0,2.6,2.4],[1.6,2.3,4.0],[1.1,2.0,5.4]].forEach(([r,hh,y])=>{const c=new THREE.Mesh(new THREE.ConeGeometry(r,hh,8),gm);c.position.y=y;c.castShadow=true;c.receiveShadow=true;g.add(c);
     const sn=new THREE.Mesh(new THREE.ConeGeometry(r*0.82,hh*0.5,8),snowCapM);sn.position.y=y+hh*0.3;sn.castShadow=true;g.add(sn);});
   g.position.set(x,y,z);g.scale.setScalar(s);parent.add(g);return g;}
-function lantern(set,x,z,light=false){const g=new THREE.Group();const dm=MC(0x1e2128);const p=rb(0.32,6.4,0.32,dm,0.06);p.position.y=3.2;g.add(p);
+function lantern(set,x,z,light=false){const g=new THREE.Group();g.name='lamp';const dm=MC(0x1e2128);const p=rb(0.32,6.4,0.32,dm,0.06);p.position.y=3.2;g.add(p);
   const base=rb(0.7,0.6,0.7,dm,0.08);base.position.y=0.3;g.add(base);
   const box=rb(1.0,1.2,1.0,dm,0.08);box.position.y=7.0;g.add(box);
   const glow=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.9,0.8),MS({color:0xfff0c8,emissive:0xffc070,emissiveIntensity:0}));glow.position.y=7.0;g.add(glow);lampBulbs.push(glow);

@@ -290,6 +290,10 @@ export function clearOccluders(cam,set,heroes,o={}){
         if(!tgt&&o.walls){_bb.setFromObject(m);_bb.getSize(_sz);if(Math.min(_sz.x,_sz.y,_sz.z)<0.7)tgt=m;}
         if(tgt){tgt.visible=false;_occHidden.push(tgt);any=true;hidden.push(h.name+'>'+(tgt.name||tgt.type));}else{_bb.setFromObject(m);_bb.getSize(_sz);blocked.push(h.name+'<'+(m.name||top.name||'big')+'['+_sz.toArray().map(v=>v.toFixed(1))+' top '+(()=>{_bb.setFromObject(top);_bb.getSize(_sz);return _sz.toArray().map(v=>v.toFixed(1))})()+']');}}
       if(!any)break;}}
+  // small scenery right in front of the lens (a lamp post filling a frame edge): hide it too
+  if(o.near!==0){const near=o.near??7;const seen=new Set();for(const m of cands){if(!m.visible)continue;let top=m;while(top.parent&&top.parent!==set)top=top.parent;if(seen.has(top))continue;seen.add(top);
+    if(!(o.nearNames??['lamp']).includes(top.name))continue;_bb.setFromObject(top);if(_bb.distanceToPoint(cp)>near)continue;if(boxOnScreen(cam,_bb.clone(),0)==='out')continue;
+    top.visible=false;_occHidden.push(top);hidden.push('near>'+(top.name||top.type));}}
   // another hero standing in front of a hero's body centre: report (the camera has to move)
   for(const h of heroes){const b=bodyBox(h);if(b.isEmpty()||boxOnScreen(cam,b,0)==='out')continue;const c=b.getCenter(new THREE.Vector3());
     const others=[];heroes.forEach(o2=>{if(o2!==h)o2.traverseVisible(m=>{if(m.isMesh&&!m.userData.noFrame)others.push(m);});});

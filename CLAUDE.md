@@ -26,6 +26,8 @@ full render.
 - Small scenery between the camera and a character (lamp posts, fences, porch roofs,
   trees, bushes) is hidden automatically by `clearOccluders`. Do not rely on that for
   walls or houses; move the camera instead.
+- Lamp posts within 7 units of the lens are hidden too, so they never fill a frame edge.
+  Lamps further away stay, since they light night scenes.
 - Every character has hair (or hair under a hat or beanie). The main character uses
   `hair:'cap'`.
 - Arms hang from the shoulder joint with no gap to the body (`armsOut` 0 by default).
