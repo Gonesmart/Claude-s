@@ -53,6 +53,11 @@ full render.
 - Sleeping: lie on the mattress with the head on the pillow, nothing inside the headboard,
   and `tuck(bed, character)` so the blanket covers the body, arms included. Room walls and
   windows are never hidden by `clearOccluders`.
+- Rooms are shot from their open front, never through a side wall: no wall slab may stand
+  between the camera and a character, even at the edge of the frame.
+- A sleeping character gets a close shot of the face on the pillow (head tilted a little toward
+  the camera), so the viewer can clearly see who is asleep.
+- Running uses a moderate stride (legs about 37°), so a runner never looks like a squat.
 - No two surfaces may sit in the same place (a sleeve flush with a blanket side, an arm
   inside a torso): it shows as a flickering dotted pattern.
 - Legs move only when the character actually travels. Use `go()` for walking or running

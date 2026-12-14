@@ -184,7 +184,7 @@ export function setShadow(ch,on){ch.traverse(o=>{if(o.isMesh)o.castShadow=on;});
 // arms never swing far sideways from the shoulder (that opens a gap at the joint) or into the torso
 export function armLimits(ch){const u=ch.userData;if(!u.armL)return;u.armR.rotation.z=Math.min(0.22,Math.max(-0.02,u.armR.rotation.z));u.armL.rotation.z=Math.max(-0.22,Math.min(0.02,u.armL.rotation.z));}
 export function pose(ch,{walk=0,run=0,amp=1,wave=0,point=0,reach=0,sit=0,carry=0,armsUp=0,hips=0,head=0,headX=0,headZ=0,armsOut=0}={}){
-  const u=ch.userData;const A=(run?0.8:0.55)*amp;const ph=walk||run;const s=Math.sin(ph);const w=ph?1:0;
+  const u=ch.userData;const A=(run?0.65:0.5)*amp;const ph=walk||run;const s=Math.sin(ph);const w=ph?1:0;
   u.legL.rotation.set(A*s*w,0,0);u.legR.rotation.set(-A*s*w,0,0);
   u.armL.rotation.set(-A*s*w*(run?1.1:0.9),0,-armsOut);u.armR.rotation.set(A*s*w*(run?1.1:0.9),0,armsOut);
   if(wave){u.armR.rotation.set(-2.75,0,0.1+0.1*Math.sin(wave));}// raised forward, hand waving: stays on the shoulder
