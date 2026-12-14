@@ -152,7 +152,9 @@ export function makeChar(o){
   const hc=snow?snowMat:MC(hairCol);
   const shortHair=(top=true)=>{if(top)H(rb(1.42,0.42,1.34,hc,0.16),0,1.2,-0.02);H(rb(1.42,0.8,0.32,hc,0.12),0,0.92,-0.52);H(rb(0.2,0.6,1.1,hc,0.08),-0.66,0.95,-0.05);H(rb(0.2,0.6,1.1,hc,0.08),0.66,0.95,-0.05);if(top)H(rb(1.2,0.22,0.3,hc,0.08),0.12,1.05,0.55).rotation.z=-0.12;};
   if(hair==='short'||hair==='pigtails'||hair==='spiky')shortHair();
-  if(hair==='cap'){shortHair(false);// hair shows at the sides, back and under the brim
+  // thin hair just under a cap or beanie: reads as hair, never as a band across the eyes
+  const underHair=()=>{H(rb(1.38,0.34,0.3,hc,0.1),0,1.02,-0.52);H(rb(0.18,0.3,0.95,hc,0.06),-0.66,1.04,-0.08);H(rb(0.18,0.3,0.95,hc,0.06),0.66,1.04,-0.08);};
+  if(hair==='cap'){underHair();// hair shows at the sides and back under the cap
     const cm=snow?snowMat:MC(capCol);const dome=new THREE.Mesh(new THREE.SphereGeometry(0.76,28,14,0,Math.PI*2,0,Math.PI/2),cm);dome.scale.set(1,0.72,0.94);H(dome,0,1.18,-0.02);
     H(rb(1.46,0.2,1.36,cm,0.08),0,1.2,-0.02);const brim=rb(1.3,0.1,0.75,cm,0.05);H(brim,0,1.22,0.82);brim.rotation.x=0.12;
     const btn=new THREE.Mesh(new THREE.SphereGeometry(0.1,10,8),snow?snowMat:MC(shade(capCol,.7)));H(btn,0,1.72,-0.02);
@@ -162,7 +164,7 @@ export function makeChar(o){
     const tie=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.06,8,16),snow?snowMat:MC(0xff4fa0));tie.position.set(s*0.72,0.98,-0.2);tie.rotation.y=Math.PI/2;head.add(tie);}}
   if(hair==='bun'||hair==='graybun'){const bc=hair==='graybun'&&!snow?MC(0xd5d5d5):hc;H(rb(1.42,0.4,1.34,bc,0.16),0,1.2,-0.02);H(rb(1.42,0.9,0.32,bc,0.12),0,0.9,-0.52);H(rb(0.2,0.7,1.1,bc,0.08),-0.66,0.9,-0.05);H(rb(0.2,0.7,1.1,bc,0.08),0.66,0.9,-0.05);
     const b=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),bc);b.position.set(0,1.55,-0.35);b.castShadow=true;head.add(b);}
-  if(hair==='beanie'){shortHair(false);const bm=snow?snowMat:MC(hairCol===0x2a1a10?0x22305a:o.beanieCol||0x22305a);const d=new THREE.Mesh(new THREE.SphereGeometry(0.76,24,12,0,Math.PI*2,0,Math.PI/2),bm);d.scale.set(1,0.78,0.95);d.position.set(0,1.0,0);d.castShadow=true;head.add(d);
+  if(hair==='beanie'){underHair();const bm=snow?snowMat:MC(hairCol===0x2a1a10?0x22305a:o.beanieCol||0x22305a);const d=new THREE.Mesh(new THREE.SphereGeometry(0.76,24,12,0,Math.PI*2,0,Math.PI/2),bm);d.scale.set(1,0.78,0.95);d.position.set(0,1.0,0);d.castShadow=true;head.add(d);
     H(rb(1.46,0.32,1.36,snow?snowMat:MC(0xf3efe6),0.12),0,1.02,0);const pom=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),snow?snowMat:MC(0xf3efe6));pom.position.set(0,1.62,0);head.add(pom);}
   if(hair==='tophat'){const tm=snow?snowMat:MC(0x1b1b1f);H(rb(1.9,0.12,1.7,tm,0.05),0,1.3,0);H(new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,1.1,24),tm),0,1.9,0);const band=new THREE.Mesh(new THREE.CylinderGeometry(0.635,0.635,0.18,24),snow?snowMat:MC(0xb01e2a));band.position.set(0,1.48,0);head.add(band);
     H(rb(0.24,0.5,1.0,snow?snowMat:MC(0x9a9a9a),0.1),-0.68,0.85,-0.1);H(rb(0.24,0.5,1.0,snow?snowMat:MC(0x9a9a9a),0.1),0.68,0.85,-0.1);}
@@ -179,16 +181,18 @@ export function setFace(ch,kind,o={}){const U=ch.userData;U.face=kind;let blink=
   const m=U.headMesh.material[4];if(m.map!==U.faces[key]){m.map=U.faces[key];m.needsUpdate=true;}}
 export function setShadow(ch,on){ch.traverse(o=>{if(o.isMesh)o.castShadow=on;});}
 // pose: walk/run are gait phases that must come from distance travelled (see stride()); amp scales the swing with speed.
+// arms never swing far sideways from the shoulder (that opens a gap at the joint) or into the torso
+export function armLimits(ch){const u=ch.userData;if(!u.armL)return;u.armR.rotation.z=Math.min(0.22,Math.max(-0.02,u.armR.rotation.z));u.armL.rotation.z=Math.max(-0.22,Math.min(0.02,u.armL.rotation.z));}
 export function pose(ch,{walk=0,run=0,amp=1,wave=0,point=0,reach=0,sit=0,carry=0,armsUp=0,hips=0,head=0,headX=0,headZ=0,armsOut=0}={}){
-  const u=ch.userData;const A=(run?0.95:0.6)*amp;const ph=walk||run;const s=Math.sin(ph);const w=ph?1:0;
+  const u=ch.userData;const A=(run?0.8:0.55)*amp;const ph=walk||run;const s=Math.sin(ph);const w=ph?1:0;
   u.legL.rotation.set(A*s*w,0,0);u.legR.rotation.set(-A*s*w,0,0);
   u.armL.rotation.set(-A*s*w*(run?1.1:0.9),0,-armsOut);u.armR.rotation.set(A*s*w*(run?1.1:0.9),0,armsOut);
-  if(wave){u.armR.rotation.set(0,0,2.55+0.35*Math.sin(wave));}
+  if(wave){u.armR.rotation.set(-2.75,0,0.1+0.1*Math.sin(wave));}// raised forward, hand waving: stays on the shoulder
   if(point){u.armR.rotation.set(-1.5*point,0,0);}
   if(reach){u.armL.rotation.set(-1.35*reach,0,0);u.armR.rotation.set(-1.35*reach,0,0);}
   if(carry){u.armL.rotation.set(-1.15*carry,0,0);u.armR.rotation.set(-1.15*carry,0,0);}
-  if(armsUp){u.armL.rotation.set(0,0,-2.7*armsUp);u.armR.rotation.set(0,0,2.7*armsUp);}
-  if(hips){u.armL.rotation.set(0,0,-0.5*hips);u.armR.rotation.set(0,0,0.5*hips);}
+  if(armsUp){u.armL.rotation.set(-2.9*armsUp,0,-0.06);u.armR.rotation.set(-2.9*armsUp,0,0.06);}
+  if(hips){u.armL.rotation.set(0.12*hips,0,-0.15*hips);u.armR.rotation.set(0.12*hips,0,0.15*hips);}
   if(sit){u.legL.rotation.set(-1.5*sit,0,0);u.legR.rotation.set(-1.5*sit,0,0);}
   u.head.rotation.set(headX,head,headZ);
 }

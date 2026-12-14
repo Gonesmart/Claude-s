@@ -37,15 +37,13 @@ big={T[24],T[29],T[30],T[46],T[10]}
 for i,c in enumerate(cuts):
     if c in big:put(FS+'whoosh_deep.mp3',c-0.25,0.55,fade_out=1.0,maxlen=2.2)
     else:put(sw[i%2],c-0.12,0.22)
-# footsteps
-steps(T[2]+2.7,T[3],0.45,0.35,snowsteps)            # dog walk
-steps(T[3],T[4],0.6,0.35,snowsteps)                  # snowman carrying grandma
-steps(T[5],T[6],0.45,0.30,snowsteps,two=True)       # people walking past
-steps(T[22],T[22]+1.6,0.24,0.45,wood)                # I run into her bedroom
-steps(T[27],T[29]-0.2,0.45,0.45,snowsteps,two=True)  # Noah and me in the forest (stop at the reveal)
-steps(T[41],T[41]+1.5,0.5,0.45,snowsteps)            # walking toward the figure
-steps(T[45],T[46],0.24,0.5,snowsteps,two=True)       # running back
-steps(T[46]+1.5,T[46]+2.5,0.45,0.35,wood)            # mom walks to the door
+# footsteps: one sound per foot that lands, read from the animation (aud/steps.json, made by steps.js),
+# so steps start and stop exactly with the characters
+for k,e in enumerate(json.load(open(S+'/aud/steps.json'))):
+    wood_floor=e['set'] in ('bed','lily') or (e['set']=='door' and e['z']<-1)
+    lib_=wood if wood_floor else snowsteps
+    g=0.25 if e.get('hop') else (0.45 if e.get('run') else 0.35)
+    put(lib_[k%5],e['t'],g)
 # objects
 put(K+'impactSoft_medium_001.ogg',T[2]+2.0,0.5)      # package set down
 put(RP+'doorClose_1.ogg',T[8]+2.25,0.7)              # rule 2 door shuts

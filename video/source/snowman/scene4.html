@@ -31,7 +31,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import * as L from '/lib.js';
-const {rnd,reseed,cv,hex,shade,MS,MC,MT,rb,snowMat,snowTex,faceTex,makeChar,setFace,setShadow,pose,stride,makeSnowman,snowPose,crowdGeometry,fitCam,bodyBox,boxOnScreen,clearOccluders,restoreOccluders}=L;
+const {rnd,reseed,cv,hex,shade,MS,MC,MT,rb,snowMat,snowTex,faceTex,makeChar,setFace,setShadow,pose,stride,makeSnowman,snowPose,crowdGeometry,fitCam,bodyBox,boxOnScreen,clearOccluders,restoreOccluders,armLimits,STRIDE}=L;
 const WORDS=window.__WORDS__,SENT=window.__SENT__,USE_AO=window.__AO__!==false;
 const W=1080,H=1920;
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
@@ -93,6 +93,7 @@ window.__collide=()=>{const out=[];const st=(ACTIVE?ACTIVE.statics:[]).concat(EX
 function ground(x,z){return ACTIVE&&ACTIVE.ground?ACTIVE.ground(x,z):0;}
 // human: footprint 4.0 wide (arm to arm) x 1.2 deep, height 5.4, all times scale
 function P(ch,x,z,ry=0,o={}){ch.visible=true;const s=ch.userData.scale;const y=o.y!==undefined?o.y:ground(x,z);ch.position.set(x,y,z);ch.rotation.set(o.rx||0,ry,0);setShadow(ch,true);pose(ch,o.pose||{});setFace(ch,o.face||ch.userData.face,{t:NOW,talk:o.talk});if(o.rx)NOOCC.add(ch);
+  if(!o.rx&&!(o.pose&&o.pose.sit)&&o.y===undefined){const u=ch.userData;const a=Math.max(Math.abs(u.legL.rotation.x),Math.abs(u.legR.rotation.x));ch.position.y-=2*(1-Math.cos(a))*s;}
   if(!o.noreg)regO(ch.name,x,z,2.0*s,0.6*s,ry,5.4*s,y);return ch;}
 // snowman: circle body + stick-arm bar
 function S(sn,x,z,ry=0,o={}){sn.visible=true;const sc=o.scale||1;sn.scale.setScalar(sc);sn.userData.scale=sc;const y=o.y!==undefined?o.y:ground(x,z);sn.position.set(x,y,z);sn.rotation.set(0,ry,0);
@@ -326,12 +327,16 @@ function room(set,X,wallCol,winX0,winX1,doorSide){
     }else{const m=new THREE.Mesh(new THREE.BoxGeometry(0.5,10,12.75),wm);m.position.set(X+s*8,5,0.125);m.receiveShadow=true;set.add(m);sO(set,'sidewall',X+s*8,0.125,0.25,6.4,0,10);}}
   const bb=new THREE.Mesh(new THREE.BoxGeometry(16,0.5,0.15),white);bb.position.set(X,0.25,-5.7);set.add(bb);
   return wm;}
+const BEDS=[];
+// tuck(ch): a sleeping character lies on the mattress, head on the pillow, under a blanket that covers the body
+function tuck(g,ch){const bl=g.userData.bl;const top=ch.position.y+0.5*ch.userData.scale+0.05;const h=top-1.45;bl.scale.y=h/0.35;bl.position.y=1.45+h/2;const w=(4*ch.userData.scale+0.4)/4.0;bl.scale.x=Math.max(1,w);}
+function untuck(){BEDS.forEach(g=>{const bl=g.userData.bl;bl.scale.y=1;bl.scale.x=1;bl.position.y=1.62;});}
 function bed(set,X,x,col,blanket){const g=new THREE.Group();g.position.set(X+x,0,-2.1);set.add(g);
   const fr=rb(4.2,1.0,7.2,MC(0x7a4e2d),0.08);fr.position.y=0.5;g.add(fr);const mt=rb(3.9,0.5,6.9,MC(0xf4f1ea),0.1);mt.position.y=1.25;g.add(mt);
-  const hb=rb(4.4,3.2,0.4,MC(0x7a4e2d),0.1);hb.position.set(0,1.6,-3.5);g.add(hb);const pil=rb(2.6,0.5,1.2,MC(0xffffff),0.22);pil.position.set(0,1.7,-2.7);g.add(pil);
-  const bl=rb(4.0,0.35,4.6,MC(blanket),0.12);bl.position.set(0,1.62,1.05);bl.castShadow=true;g.add(bl);
+  const hb=rb(4.4,3.2,0.4,MC(0x7a4e2d),0.1);hb.name='headboard';mt.name='mattress';fr.name='bedframe';hb.position.set(0,1.6,-3.5);g.add(hb);const pil=rb(2.6,0.5,1.2,MC(0xffffff),0.22);pil.name='pillow';pil.position.set(0,1.7,-2.7);g.add(pil);
+  const bl=rb(4.0,0.35,4.6,MC(blanket),0.12);bl.position.set(0,1.62,1.05);bl.castShadow=true;bl.name='blanket';g.add(bl);g.userData.bl=bl;BEDS.push(g);
   sO(set,'bed',X+x,-2.1,2.2,3.7,0,2.0);return g;}
-{const X=BX;room(bedSet,X,0x5f7fc4,-2.2,2.2,0);bed(bedSet,X,-5.2,0,0xd8312b);
+{const X=BX;room(bedSet,X,0x5f7fc4,-2.2,2.2,0);bedSet.traverse(m=>{if(m.isMesh)m.userData.noOcc=true;});bed(bedSet,X,-5.2,0,0xd8312b);
  const desk=rb(3.2,2.4,1.8,MC(0x8a5a36),0.06);desk.position.set(X+6.2,1.2,-4.6);bedSet.add(desk);sO(bedSet,'desk',X+6.2,-4.6,1.6,0.9,0,2.6);
  const lampB=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.45,0.6,16),MS({color:0xfff0c8,emissive:0xffc070,emissiveIntensity:0.7}));lampB.position.set(X+5.2,2.7,-4.8);bedSet.add(lampB);
  const pc=rb(1.4,1.0,0.2,MC(0x1b1b1f),0.05);pc.position.set(X+6.6,2.95,-5.1);bedSet.add(pc);
@@ -349,7 +354,7 @@ function snowHouseLite(g){const b=new THREE.Mesh(new THREE.BoxGeometry(11,7.4,9)
   const shp=new THREE.Shape();shp.moveTo(-6,0);shp.lineTo(6,0);shp.lineTo(0,4);shp.lineTo(-6,0);const rf=new THREE.Mesh(new THREE.ExtrudeGeometry(shp,{depth:9.4,bevelEnabled:false}),MC(0x34495e));rf.position.set(0,7.4,-4.7);g.add(rf);}
 // ---------------- LILY'S ROOM (x=340) ----------------
 const LX=340;const lilySet=mkSet('lily',()=>0);
-{const X=LX;room(lilySet,X,0xf2a6c8,2.4,6.4,-1);bed(lilySet,X,4.0,0,0xb48ae0);
+{const X=LX;room(lilySet,X,0xf2a6c8,2.4,6.4,-1);lilySet.traverse(m=>{if(m.isMesh)m.userData.noOcc=true;});bed(lilySet,X,4.0,0,0xb48ae0);
  const hallF=new THREE.Mesh(new THREE.PlaneGeometry(14,8),MC(0x6b4a30));hallF.rotation.x=-Math.PI/2;hallF.position.set(X-15,0.01,0);lilySet.add(hallF);
  const hw=new THREE.Mesh(new THREE.BoxGeometry(14,10,0.4),MC(0x8a7a9a));hw.position.set(X-15,5,-4.2);lilySet.add(hw);sO(lilySet,'hallwall',X-15,-4.2,7,0.2,0,10);
  const hw2=hw.clone();hw2.position.z=4.4;lilySet.add(hw2);sO(lilySet,'hallwall',X-15,4.4,7,0.2,0,10);
@@ -377,6 +382,9 @@ const CROWD=[];let crowdMesh,giant;const AISLE=0.34;
  // the crowd of thousands, in rings facing the giant, leaving an aisle toward the entrance (+z)
  for(let r=17;r<=92;r+=3.25){const step=3.25/r;for(let a=-Math.PI;a<Math.PI;a+=step){const aa=a+(Math.round(r)%2)*step*0.5;const th=((aa+Math.PI)%(2*Math.PI))-Math.PI;if(Math.abs(th)<AISLE)continue;
    const x=CX+Math.sin(th)*r,z=CZ+Math.cos(th)*r;CROWD.push([x,z,Math.atan2(CX-x,CZ-z),0.9+R()*0.25]);}}
+ {// no two crowd snowmen stand inside each other
+  const keep=[];const g={};for(const c of CROWD){const gx=Math.floor(c[0]/4),gz=Math.floor(c[1]/4);let ok=true;for(let a=-1;a<=1&&ok;a++)for(let b=-1;b<=1&&ok;b++)for(const k of (g[(gx+a)+','+(gz+b)]||[]))if(Math.hypot(c[0]-k[0],c[1]-k[1])<1.3*(c[3]+k[3])){ok=false;break;}
+   if(ok){keep.push(c);(g[gx+','+gz]=g[gx+','+gz]||[]).push(c);}}CROWD.length=0;CROWD.push(...keep);}
  const cg=crowdGeometry();crowdMesh=new THREE.InstancedMesh(cg,MS({vertexColors:true,roughness:.85}),CROWD.length);
  CROWD.forEach(([x,z,ry,s],i)=>{m4.compose(V(x,0,z),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),ry),V(s,s,s));crowdMesh.setMatrixAt(i,m4);});crowdMesh.castShadow=true;crowdMesh.receiveShadow=true;forest.add(crowdMesh);
  giant=makeSnowman({scale:7,scarf:0x3b1a4a});giant.name='giant';giant.position.set(CX,0,CZ);giant.userData.smile.visible=true;forest.add(giant);sC(forest,'giant',CX,CZ,1.4*7,37);
@@ -480,7 +488,7 @@ let NOW=0,SHAKE=0;
 const PLAN={mode:'raw',C:[],D:[],hide:[],adj:{}};const FI=()=>Math.round(NOW*30);
 const MAXPITCH=0.3,MAXFOV=42;
 function frame(targets,o={}){const z=o.zoom??1.2;const pz=1+(z-1)*(1-0.6*punchAt(NOW));
-  const aj=PLAN.adj[window.__shot]||[0,0];const pitch=Math.min(o.pitch??0.12,MAXPITCH)+aj[1],fov=Math.min(o.fov??38,MAXFOV)+aj[0],yaw=o.yaw??0;const i=FI();
+  const aj=PLAN.adj[window.__shot]||[0,0];const pitch=Math.min(o.pitch??0.12,o.maxPitch??MAXPITCH)+aj[1],fov=Math.min(o.fov??38,MAXFOV)+aj[0],yaw=o.yaw??0;const i=FI();
   const dir=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   if(PLAN.mode==='raw'||PLAN.mode==='c'){const r=fitCam(cam,targets,{...o,pitch,fov,zoom:1});if(r)PLAN.C[i]=r.center.toArray();
     if(PLAN.mode==='raw')fitCam(cam,targets,{...o,pitch,fov,zoom:pz});return;}
@@ -498,10 +506,13 @@ function along(pts,s){let acc=0;for(let i=1;i<pts.length;i++){const [x0,z0]=pts[
 function go(ch,pts,t0,t1,lt,o={}){const L=plen(pts),D=t1-t0;const f=u=>L*(o.linear?clamp(u):ease(u));const u=(lt-t0)/D;const s=f(u);const sp=(f(u+0.02/D)-f(u-0.02/D))/0.04;
   const run=!!o.run;const amp=clamp(sp/(run?4.2:1.7));const [x,z,ry]=along(pts,s);
   const ps={...(o.pose||{}),amp};ps[run?'run':'walk']=stride(s,run)+(amp>0.02?1e-4:0);if(amp<=0.02){ps.walk=0;ps.run=0;}
-  P(ch,x,z,o.ry??ry,{...o,pose:ps});return [x,z,ry,amp];}
+  P(ch,x,z,o.ry??ry,{...o,pose:ps});
+  const sp0=f(u-1/30/D),SL=run?STRIDE.run:STRIDE.walk;if(amp>0.05&&u>0&&Math.floor(s/SL)!==Math.floor(sp0/SL))window.__STEPNOW.push({t:NOW,who:ch.name,run,set:ACTIVE.name,z});
+  return [x,z,ry,amp];}
 // goS: snowmen have no legs, they hop along the path
 function goS(sn,pts,t0,t1,lt,o={}){const L=plen(pts),D=t1-t0;const f=u=>L*(o.linear?clamp(u):ease(u));const u=(lt-t0)/D;const s=f(u);const sp=(f(u+0.02/D)-f(u-0.02/D))/0.04;
-  const amp=clamp(sp/1.6);const [x,z,ry]=along(pts,s);const ph=s/1.3*Math.PI;S(sn,x,z,o.ry??ry,o);sn.position.y+=Math.abs(Math.sin(ph))*0.32*amp*(o.scale||1);sn.rotation.x=0.07*amp;return [x,z,ry,amp];}
+  const amp=clamp(sp/1.6);const [x,z,ry]=along(pts,s);const ph=s/1.3*Math.PI;S(sn,x,z,o.ry??ry,o);sn.position.y+=Math.abs(Math.sin(ph))*0.32*amp*(o.scale||1);sn.rotation.x=0.07*amp;
+  const s0=f(u-1/30/D);if(amp>0.05&&u>0&&Math.floor(s/1.3)!==Math.floor(s0/1.3))window.__STEPNOW.push({t:NOW,who:sn.name,hop:true,set:ACTIVE.name,z});return [x,z,ry,amp];}
 
 // ======================= shots =======================
 const T=SENT.map(s=>s.start);T[0]=0;
@@ -538,7 +549,7 @@ shot(T[2]+2.7,(t,lt)=>{use('town');DAY(10,-9);const [x,,,amp]=goS(sm[3],[[4,-9.2
   frame([sm[3],dog],{yaw:0.55,pitch:0.12,zoom:1.15});});
 // 3 grandma gets carried
 shot(T[3],(t,lt)=>{use('town');DAY(6,7);const [x]=goS(sm[4],[[-2,7],[3.6,7]],0,3.74,lt,{linear:true,scale:1.25,pose:{carry:1}});sm[4].rotation.x=0;
-  P(grandma,x+1.9,7.0,Math.PI/2,{y:0.3+2.1+(sm[4].position.y-0.3),noreg:true,face:'happy',pose:{sit:1,wave:lt>1.8?lt*8:0,head:-0.5}});
+  P(grandma,x+2.55,7.0,Math.PI/2,{y:0.3+2.1+(sm[4].position.y-0.3),noreg:true,face:'happy',pose:{sit:1,wave:lt>1.8?lt*8:0,head:-0.5}});
   frame([sm[4],grandma],{yaw:lerp(2.45,2.85,lt/3.7),pitch:0.15,zoom:1.15});});
 // 4 the mayor's army
 shot(T[4],(t,lt)=>{use('square');DAY(SQX,0,40);army.visible=true;army.userData.pts.forEach(([x,z],i)=>regC('army'+i,x,z,1.4,5.3,0,'crowd'));
@@ -584,7 +595,7 @@ shot(T[13],(t,lt)=>{use('town');DAY(0,-20);S(ourSM,PORCH[0],PORCH[1],0,{pose:{ar
 shot(T[14],(t,lt)=>{use('town');DAY(0,-20);const hit=0.95;const y=PORCH[1];const tg=[dad];
   if(lt<hit){S(ourSM,PORCH[0],y,0,{pose:{arms:0.9,smile:1}});tg.push(ourSM);}else{ourSM.visible=false;burst(PORCH[0],0.6,y,lt-hit,-1,[[dad.position.x,dad.position.z,1.7]]);if(lt<hit+0.3)shakeNow(0.2);}
   P(dad,-1.6,y+3.0,Math.atan2(PORCH[0]+1.6,-3.0),{face:'angry'});shovel.visible=true;
-  const s=clamp(lt/1.2);const a=s<0.6?lerp(-0.5,-3.0,ease(s/0.6)):lerp(-3.0,-1.0,ease((s-0.6)/0.4));dad.userData.armR.rotation.set(a,0,0);dad.userData.armL.rotation.set(a,0,0);
+  const a=lt<0.6?lerp(0,3.0,ease(lt/0.6)):lt<hit?lerp(3.0,2*Math.PI-1.3,ease((lt-0.6)/(hit-0.6))):2*Math.PI-1.3;// back, over the head, then down onto the snowmandad.userData.armR.rotation.set(a,0,0);dad.userData.armL.rotation.set(a,0,0);if(lt>hit-0.12)ALLOW.add('dad|ourSM');// the strike itself
   frame(tg.concat(lt<hit?[]:[chunks]),{yaw:1.15,pitch:0.5,zoom:1.12,aim:[0,0,0]});});
 // 15 next morning it was back in the garden
 shot(T[15],(t,lt)=>{use('town');DAY(2,-15);const [x,z]=GARDEN;S(ourSM,x,z,0,{pose:{arms:0.9,smile:1}});
@@ -596,11 +607,11 @@ shot(T[16],(t,lt)=>{use('town');DAY(3,-14);S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:
   frame([ourSM,me],{yaw:lerp(-0.05,0.12,lt/2.3),pitch:lerp(0.0,-0.05,lt/2.3),zoom:lerp(1.2,1.05,ease(lt/2.3)),fov:58});});
 // 17 that night: knocking on my bedroom window
 shot(T[17],(t,lt)=>{use('bed');ROOM(BX);setCurtains(0);
-  P(me,BX-5.2,-0.1,0,{rx:-Math.PI/2,y:2.0,noreg:true,face:lt<1.3?'sleep':'scared',pose:{head:lt>1.5?0.5:0}});
+  P(me,BX-5.2,0.45,0,{rx:-Math.PI/2,y:2.0,noreg:true,face:lt<1.3?'sleep':'scared',pose:{head:lt>1.5?0.5:0}});tuck(BEDS[0],me);
   const kn=[1.2,1.5,2.4,2.7].some(k=>lt>k&&lt<k+0.12);if(kn)shakeNow(0.05);if(lt>1.2&&lt<3.2)$('top').textContent='*knock knock*';
-  frame([me],{yaw:lerp(0.55,0.4,lt/4.2),pitch:0.62,zoom:lerp(1.6,1.35,ease(lt/4.2)),aim:[2.0,0,-1.0]});});
+  frame([me],{yaw:lerp(0.55,0.4,lt/4.2),pitch:0.62,maxPitch:0.62,zoom:lerp(1.6,1.35,ease(lt/4.2)),aim:[2.0,0,-1.0]});});
 // 18 I opened the curtains
-shot(T[18],(t,lt)=>{use('bed');ROOM(BX);const k=ease((lt-0.4)/1.1);setCurtains(k);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
+shot(T[18],(t,lt)=>{use('bed');ROOM(BX);const k=ease((lt-0.4)/1.1);setCurtains(k);NOOCC.add(ourSM);S(ourSM,BX,-9.8,0,{scale:1.35,pose:{arms:-0.7}});ourSM.userData.armR.rotation.set(0,-1.4,0.1);
   P(me,BX+1.3,-3.5,Math.PI+0.3,{face:'worried',pose:{}});const u=me.userData;u.armR.rotation.set(-1.3,0,lerp(0,0.5,k));u.armL.rotation.set(-1.3,0,lerp(0,-0.5,k));
   frame([me,ourSM],{yaw:-0.3,pitch:0.12,zoom:1.04});});
 // 19 it was our snowman
@@ -617,13 +628,13 @@ shot(T[21],(t,lt)=>{use('bed');ROOM(BX);setCurtains(1);NOOCC.add(ourSM);S(ourSM,
   bear.visible=true;bear.position.set(BX-1.4,3.9+0.08*Math.sin(lt*5),-7.1);bear.rotation.set(0,-0.2,0.15+0.1*Math.sin(lt*5));P(me,BX+1.3,-3.4,Math.PI+0.3,{face:'shocked',pose:{point:1}});
   frame([me,ourSM],{yaw:-0.2,pitch:0.02,zoom:1.03});});
 // 22 I ran into her bedroom
-shot(T[22],(t,lt)=>{use('lily');ROOM(LX);go(me,[[LX-14,-0.2],[LX+0.6,-0.2]],0,1.7,lt,{run:true,face:'scared'});
-  P(lilyPJ,LX+4.0,-1.2,0,{rx:-Math.PI/2,y:1.9,noreg:true,face:'sleep'});
+shot(T[22],(t,lt)=>{use('lily');ROOM(LX);go(me,[[LX-8.6,-0.2],[LX+0.6,-0.2]],0,1.4,lt,{run:true,face:'scared'});
+  P(lilyPJ,LX+4.0,-0.95,0,{rx:-Math.PI/2,y:1.9,noreg:true,face:'sleep'});tuck(BEDS[1],lilyPJ);
   frame([me,lilyPJ],{yaw:0.45,pitch:0.28,zoom:1.08});});
 // 23 Lily was sleeping
-shot(T[23],(t,lt)=>{use('lily');ROOM(LX);P(lilyPJ,LX+4.0,-1.2,0,{rx:-Math.PI/2,y:1.9,noreg:true,face:'sleep'});
+shot(T[23],(t,lt)=>{use('lily');ROOM(LX);P(lilyPJ,LX+4.0,-0.95,0,{rx:-Math.PI/2,y:1.9,noreg:true,face:'sleep'});tuck(BEDS[1],lilyPJ);
   P(me,LX+0.4,-1.0,Math.PI/2,{face:'worried',pose:{headX:0.3}});
-  frame([lilyPJ,me],{yaw:lerp(0.25,0.4,lt/2.5),pitch:0.62,zoom:lerp(1.2,1.06,ease(lt/2.5))});});
+  frame([lilyPJ,me],{yaw:lerp(0.25,0.4,lt/2.5),pitch:0.62,maxPitch:0.62,zoom:lerp(1.2,1.06,ease(lt/2.5))});});
 // 24 every snowman in town was in front of our house
 shot(T[24],(t,lt)=>{use('town');NIGHT(0,-4,40);streetCrowd.visible=true;aimCrowd(0,HZN+4);streetCrowd.userData.pts.forEach(([x,z],i)=>regC('crowd'+i,x,z,1.4,5.3,townGround(x,z),'crowd'));
   S(ourSM,4.6,HZN+11.1,0,{scale:2,pose:{arms:0.9,smile:1}});
@@ -734,16 +745,16 @@ let OCC={blocked:[]};const HID=[];const NOOCC=new Set();
 const shown=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};
 fitCrowd();
 window.renderAt=function(t,dry=false){
-  restoreOccluders();while(HID.length)HID.pop().visible=true;NOOCC.clear();REG=[];ALLOW=new Set();EXTRA=[];NOW=t;SHAKE=0;
+  restoreOccluders();while(HID.length)HID.pop().visible=true;untuck();window.__STEPNOW=[];NOOCC.clear();REG=[];ALLOW=new Set();EXTRA=[];NOW=t;SHAKE=0;
   people.forEach(c=>{c.visible=false;c.rotation.set(0,0,0);c.userData.head.rotation.set(0,0,0);});snowmen.forEach(s=>{s.visible=false;s.scale.setScalar(1);s.userData.scale=1;s.userData.smile.visible=false;s.userData.teeth.visible=false;s.rotation.set(0,0,0);});
   props.forEach(p=>p.visible=false);trackMesh.count=0;
   $('top').textContent='';$('flash').style.background='none';$('black').style.opacity=0;$('end').style.opacity=0;
   bigDoor.rotation.y=0;
-  let i=SHOTS.length-1;while(i>0&&t<SHOTS[i].t0)i--;const sh=SHOTS[i];giant.visible=[29,30,31].includes(SENT_OF(i));window.__shot=i;sh.fn(t,t-sh.t0);
+  let i=SHOTS.length-1;while(i>0&&t<SHOTS[i].t0)i--;const sh=SHOTS[i];giant.visible=[29,30,31].includes(SENT_OF(i));window.__shot=i;sh.fn(t,t-sh.t0);people.forEach(c=>{if(c.visible)armLimits(c);});
   if(SHAKE>0){const k=0.55*SHAKE;cam.position.x+=Math.sin(t*61)*k;cam.position.y+=Math.sin(t*47+1)*k;}
   cam.updateMatrixWorld(true);
-  if(PLAN.mode==='use'){(PLAN.hide[FI()]||[]).forEach(o=>{o.visible=false;HID.push(o);});OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:ACTIVE.name==='lily',dry:true});}
-  else OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:ACTIVE.name==='lily'});
+  if(PLAN.mode==='use'){(PLAN.hide[FI()]||[]).forEach(o=>{o.visible=false;HID.push(o);});OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:false,dry:true});}
+  else OCC=clearOccluders(cam,ACTIVE,HEROES.filter(c=>shown(c)&&!NOOCC.has(c)),{walls:false});
   const nm=ACTIVE.name;const c=cam.position;
   const ctr=nm==='bed'||nm==='lily'?V(c.x,c.y,-37):nm==='door'?V(DX,c.y,37):c;
   snowfall(t,true,nm==='forest'?1.6:2.0,ctr);
@@ -780,12 +791,19 @@ const _sb=new THREE.Box3(),_hb=new THREE.Box3(),_v=new THREE.Vector3();
 function shrink(b,k){b.getSize(_v);b.min.addScaledVector(_v,k/2);b.max.addScaledVector(_v,-k/2);return b;}
 window.__scan=()=>{const vis=HEROES.filter(c=>shown(c)&&boxOnScreen(cam,bodyBox(c),0)!=='out').map(c=>c.name);const hits=[];
   const scen=[];ACTIVE.traverseVisible(m=>{if(!m.isMesh||m.isInstancedMesh||m.isPoints)return;let p=m;while(p){if(HEROES.includes(p))return;p=p.parent;}
-    _sb.setFromObject(m);_sb.getSize(_v);if(_v.y<0.35&&Math.max(_v.x,_v.z)>12)return;scen.push([m,_sb.clone()]);});
-  for(const c of HEROES){if(!shown(c)||NOOCC.has(c))continue;const parts=[];c.traverseVisible(m=>{if(m.isMesh&&!m.userData.noFrame)parts.push(shrink(new THREE.Box3().setFromObject(m),0.2));});
-    for(const [m,b] of scen){const bs=shrink(b.clone(),0.15);if(parts.some(p=>p.intersectsBox(bs))){let top=m;while(top.parent&&top.parent!==ACTIVE)top=top.parent;hits.push(c.name+' ~ '+(m.name||top.name||'mesh')+'@'+m.getWorldPosition(new THREE.Vector3()).toArray().map(x=>x.toFixed(1))+'/'+(m.parent&&m.parent.name)+' '+(()=>{b.getSize(_v);return _v.toArray().map(x=>x.toFixed(1)).join('x')})());}}}
+    _sb.setFromObject(m);_sb.getSize(_v);if((_v.y<0.35&&Math.max(_v.x,_v.z)>12)||_v.y<0.05)return;scen.push([m,_sb.clone()]);});
+  for(const c of HEROES){if(!shown(c))continue;const lying=Math.abs(c.rotation.x)>0.5;const parts=[];c.traverseVisible(m=>{if(m.isMesh&&!m.userData.noFrame)parts.push(shrink(new THREE.Box3().setFromObject(m),0.2));});
+    for(const [m,b] of scen){if(lying&&/blanket|pillow|mattress/.test(m.name))continue;const bs=shrink(b.clone(),0.15);if(parts.some(p=>p.intersectsBox(bs))){let top=m;while(top.parent&&top.parent!==ACTIVE)top=top.parent;hits.push(c.name+' ~ '+(m.name||top.name||'mesh')+'@'+m.getWorldPosition(new THREE.Vector3()).toArray().map(x=>x.toFixed(1))+'/'+(m.parent&&m.parent.name)+' '+(()=>{b.getSize(_v);return _v.toArray().map(x=>x.toFixed(1)).join('x')})());}}}
+  // characters inside each other (real meshes), unless the shot allows that contact
+  const sh=HEROES.filter(c=>shown(c));const pp=sh.map(c=>{const a=[];c.traverseVisible(m=>{if(m.isMesh&&!m.userData.noFrame)a.push(shrink(new THREE.Box3().setFromObject(m),0.2));});return a;});
+  for(let i=0;i<sh.length;i++)for(let j=i+1;j<sh.length;j++){if(ALLOW.has([sh[i].name,sh[j].name].sort().join('|')))continue;if(pp[i].some(a=>pp[j].some(b=>a.intersectsBox(b))))hits.push(sh[i].name+' ~ '+sh[j].name);}
   return {vis,hits:[...new Set(hits)]};};
 window.__planHide=i=>(PLAN.hide[i]||[]).map(o=>o.name+':'+o.visible);
 window.__who=n=>{const c=HEROES.find(h=>h.name===n);const b=bodyBox(c);return {pos:c.position.toArray(),min:b.min.toArray(),max:b.max.toArray()};};
+window.__steps=()=>window.__STEPNOW.filter(e=>{const c=HEROES.find(h=>h.name===e.who);return c&&shown(c);});
+window.__crowdCheck=()=>{const sets={army:army.userData.pts.map(([x,z])=>[x,z,1]),street:streetCrowd.userData.pts.map(([x,z])=>[x,z,1]),forest:CROWD.map(([x,z,ry,s])=>[x,z,s])};const out={};
+  for(const k in sets){const P=sets[k];const g={};P.forEach((p,i)=>{const key=Math.floor(p[0]/4)+','+Math.floor(p[1]/4);(g[key]=g[key]||[]).push(i);});let bad=0,minr=9;
+    P.forEach((p,i)=>{const gx=Math.floor(p[0]/4),gz=Math.floor(p[1]/4);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const j of (g[(gx+a)+','+(gz+b)]||[]))if(j>i){const d=Math.hypot(p[0]-P[j][0],p[1]-P[j][1]);const need=1.3*(p[2]+P[j][2]);minr=Math.min(minr,d/need);if(d<need)bad++;}});out[k]={n:P.length,overlapping:bad,minRatio:+minr.toFixed(2)};}return out;};
 window.__hiddenNow=()=>L.lastHidden;
 window.__nshots=()=>SHOTS.map(s=>s.t0);
 document.fonts.load('150px Lilita').then(()=>{window.__ready=true;});
